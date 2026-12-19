@@ -43,6 +43,8 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border:0;border-radiu
 input[type=color]{width:100%;height:34px;border:0;padding:0;border-radius:10px;background:none}
 #eases .chip{padding:8px 10px}
 #exbar{transition:width .15s linear}
+.pr{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;padding:11px 12px;border-radius:14px;font-size:13px;font-weight:600;color:#d4d4d8;text-align:left}
+.pr.on{background:rgba(255,255,255,.12);color:#fff}
 </style>
 </head>
 <body class="text-zinc-100">
@@ -107,7 +109,17 @@ input[type=color]{width:100%;height:34px;border:0;padding:0;border-radius:10px;b
       <div class="flex-1 min-w-0"><div id="bzval" class="text-[12px] tabular-nums text-zinc-300 pb-3 leading-5"></div><div id="bzpre" class="flex flex-wrap gap-1.5"></div></div>
     </div>
   </div>
-  <div id="toast" class="glass rounded-full px-4 py-2 text-[12.5px] font-semibold absolute left-1/2 -translate-x-1/2 opacity-0 pointer-events-none transition-opacity duration-300 whitespace-nowrap" style="bottom:78px"></div>
+  <button id="bParts" class="glass chip absolute right-3 !px-4 !py-3" style="display:none;top:calc(max(env(safe-area-inset-top),12px) + 270px)">&#9703; Parts</button>
+  <div id="pbar" class="glass absolute left-1/2 -translate-x-1/2 items-center gap-0.5 rounded-full p-1" style="display:none;bottom:68px">
+    <span id="pname" class="px-3 text-[13px] font-semibold max-w-[140px] truncate"></span>
+    <button id="pup" class="btn !w-9 !h-9 text-[16px]" title="Select parent part">&#8593;</button><button id="prst" class="btn !w-9 !h-9 text-[16px]" title="Reset part pose">&#8634;</button><button id="pclr" class="btn !w-9 !h-9 text-[15px]" title="Back to whole model">&#10005;</button>
+  </div>
+  <div id="pp" class="absolute inset-x-3 rounded-[26px] p-4 overflow-y-auto" style="display:none;bottom:72px;max-height:60%;background:rgba(9,9,11,.74);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid rgba(255,255,255,.1)">
+    <div class="flex items-center justify-between pb-3"><b class="text-[15px]">Parts</b><button id="ppclose" class="chip on !py-1.5">Done</button></div>
+    <div class="flex items-center gap-2 pb-3 flex-wrap"><span class="text-[12px] text-zinc-500">Try</span><button id="dLap" class="chip glass !py-1.5">Laptop with hinge</button><button id="dPhone" class="chip glass !py-1.5">Phone</button></div>
+    <div id="plist" class="flex flex-col gap-0.5"></div>
+  </div>
+  <div id="toast" class="glass rounded-full px-4 py-2 text-[12.5px] font-semibold absolute left-1/2 -translate-x-1/2 opacity-0 pointer-events-none transition-opacity duration-300 whitespace-nowrap" style="bottom:122px"></div>
 </section>
 
 <section class="h-[40%] min-h-0 overflow-y-auto flex flex-col px-4 pt-3 gap-3 border-t border-white/5 rounded-t-[28px] -mt-5 relative z-10 bg-[#09090b]" style="padding-bottom:max(env(safe-area-inset-bottom),12px)">
@@ -115,7 +127,7 @@ input[type=color]{width:100%;height:34px;border:0;padding:0;border-radius:10px;b
     <button id="play" class="btn bg-white text-black !w-12 !h-12"></button>
     <div class="leading-tight">
       <div id="time" class="text-[22px] font-bold tabular-nums tracking-tight">0:00.00</div>
-      <button id="adv" class="chip glass !py-1 !px-2.5 !text-[11px] mt-0.5">Advanced mode</button>
+      <button id="adv" class="chip glass !py-1 !px-2.5 !text-[11px] mt-0.5">Pro mode</button>
     </div>
     <div class="ml-auto flex gap-2 items-center">
       <button id="addc" class="btn glass text-cyan-300" title="Add camera keyframe"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M3 8a2 2 0 0 1 2-2h2l1.5-2h7L17 6h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
@@ -125,7 +137,7 @@ input[type=color]{width:100%;height:34px;border:0;padding:0;border-radius:10px;b
   </div>
 
   <div class="flex gap-2 min-h-0">
-    <div class="w-[62px] shrink-0 text-[11px] font-semibold text-zinc-500 pt-[26px] flex flex-col gap-[6px]">
+    <div class="w-[62px] shrink-0 text-[11px] font-semibold text-zinc-500 flex flex-col gap-[6px]"><div id="tgt" class="h-5 text-[10px] text-amber-300 truncate leading-5">Model</div>
       <button class="lb" data-tk="p">Position</button><button class="lb" data-tk="q">Rotation</button><button class="lb" data-tk="s">Scale</button><button class="lb" data-tk="c">Camera</button>
     </div>
     <div id="lanes" class="relative flex-1 min-w-0" style="touch-action:none">
@@ -247,9 +259,9 @@ function makePhone(){
  const glass=new THREE.MeshPhysicalMaterial({color:'#05060a',metalness:.2,roughness:.05,clearcoat:1}),ring=new THREE.MeshStandardMaterial({color:'#c9ced8',metalness:1,roughness:.15});
  [[.1,.69],[.1,.47],[.27,.58]].forEach(([x,y])=>{
   const l=new THREE.Mesh(new THREE.CylinderGeometry(.065,.065,.035,32),glass);l.rotation.x=Math.PI/2;l.position.set(x,y,-D/2-.09);
-  const r=new THREE.Mesh(new THREE.TorusGeometry(.07,.012,16,40),ring);r.position.copy(l.position);g.add(l,r)});
+  const r=new THREE.Mesh(new THREE.TorusGeometry(.07,.012,16,40),ring);r.position.copy(l.position);l.name='Lens';r.name='Lens ring';g.add(l,r)});
  const led=new THREE.Mesh(new THREE.SphereGeometry(.018,16,16),new THREE.MeshStandardMaterial({color:'#000',emissive:'#ffe9b0',emissiveIntensity:3}));led.position.set(.28,.72,-D/2-.085);
- g.add(body,scr,bump,led);g.traverse(o=>{if(o.isMesh)o.castShadow=true});return g;
+ body.name='Body';scr.name='Screen';bump.name='Camera bump';led.name='Flash';g.add(body,scr,bump,led);g.traverse(o=>{if(o.isMesh)o.castShadow=true});return g;
 }
 
 /* ---------- model holder + gizmo ---------- */
@@ -264,7 +276,7 @@ bind('#bFit',()=>{camera.position.set(0,.35,5.2);orbit.target.set(0,0,0)});
 bind('#bSpace',b=>{const l=tc.space==='local';tc.setSpace(l?'world':'local');b.textContent=l?'World':'Local'});
 bind('#bSnap',b=>{const o=b.classList.toggle('on');tc.setTranslationSnap(o?.1:null);tc.setRotationSnap(o?Math.PI/12:null);tc.setScaleSnap(o?.1:null)});
 bind('#bSpin',b=>{orbit.autoRotate=b.classList.toggle('on');orbit.autoRotateSpeed=1.5});
-canvas.addEventListener('pointerdown',()=>{if(playing&&tr.c.length)setPlay(false)});
+canvas.addEventListener('pointerdown',()=>{if(playing&&ctr.length)setPlay(false)});
 const S={floor:1,rings:1,glow:1,sparkles:1,shadows:1};
 function stageApply(){
  floor.visible=!!S.floor;rings.forEach(m=>m.visible=!!S.rings);halo.visible=!!S.glow;dust.visible=!!S.sparkles;key.castShadow=!!S.shadows;
@@ -303,7 +315,7 @@ async function importFiles(list){
   box.getSize(s);box.getCenter(c);const k=2.2/Math.max(s.x,s.y,s.z,1e-6);
   const w=new THREE.Group();m.position.sub(c);w.add(m);w.scale.setScalar(k);let n=0;
   w.traverse(o=>{if(o.isMesh){n++;o.castShadow=o.receiveShadow=true}});
-  model=new THREE.Group();model.add(w);holder.add(model);
+  {const g=new THREE.Group();g.add(w);setModel(g)}
   toast(`Loaded ${main[0].split('/').pop()} · ${n} meshes`);
  }catch(err){console.error(err);toast('Could not read that model')}
 }
@@ -319,42 +331,53 @@ function bez([x1,y1,x2,y2]){return u=>{if(u<=0)return 0;if(u>=1)return 1;let t=u
  t=Math.min(1,Math.max(0,t));return 3*(1-t)**2*t*y1+3*(1-t)*t*t*y2+t**3}}
 const fns=EASES.map(bez);
 const ez=e=>Array.isArray(e)?(e.f||(e.f=bez(e))):fns[e];
-const TR=['p','q','s','c'],tr={p:[],q:[],s:[],c:[]},NAME={p:'Position',q:'Rotation',s:'Scale',c:'Camera'};
-let sel=null,t=0,playing=true,adv=false,gid=1;
-const src=tk=>tk=='c'?camera.position:tk=='p'?holder.position:tk=='q'?holder.quaternion:holder.scale;
-function put(k){k.v.copy(src(k.tk));if(k.w)k.w.copy(orbit.target)}
-function setKey(tk,g){
- let k=tr[tk].find(k=>Math.abs(k.t-t)<.05);
- if(!k){k={t,e:0,tk,g,v:src(tk).clone(),w:tk=='c'?orbit.target.clone():null};tr[tk].push(k);tr[tk].sort((a,b)=>a.t-b.t)}
+const TR=['p','q','s'],TR4=['p','q','s','c'],NAME={p:'Position',q:'Rotation',s:'Scale',c:'Camera'};
+const store={model:{o:holder,name:'Model',p:[],q:[],s:[]}},ctr=[];
+let cur='model',sel=null,t=0,playing=true,pro=false,gid=1;
+const lane=tk=>tk=='c'?ctr:store[cur][tk];
+const arrOf=k=>k.tk=='c'?ctr:store[k.o][k.tk];
+const allArr=()=>[...Object.values(store).flatMap(x=>[x.p,x.q,x.s]),ctr];
+const sortAll=()=>allArr().forEach(a=>a.sort((x,y)=>x.t-y.t));
+const srcOf=(tk,id)=>{if(tk=='c')return camera.position;const o=store[id].o;return tk=='p'?o.position:tk=='q'?o.quaternion:o.scale};
+function put(k){k.v.copy(srcOf(k.tk,k.o));if(k.w)k.w.copy(orbit.target)}
+function setKey(tk,g,id=cur){
+ const A=tk=='c'?ctr:store[id][tk];let k=A.find(k=>Math.abs(k.t-t)<.05);
+ if(!k){k={t,e:0,tk,o:id,g,v:srcOf(tk,id).clone(),w:tk=='c'?orbit.target.clone():null};A.push(k);A.sort((a,b)=>a.t-b.t)}
  put(k);return k;
 }
-(function(){const h=(tt,y,py,s)=>{holder.rotation.set(0,y,0);holder.position.set(0,py,0);holder.scale.setScalar(s);t=tt;const g=gid++;return['p','q','s'].map(x=>setKey(x,g))};
+(function(){const h=(tt,y,py,s)=>{holder.rotation.set(0,y,0);holder.position.set(0,py,0);holder.scale.setScalar(s);t=tt;const g=gid++;return TR.map(x=>setKey(x,g))};
  h(0,-.6,0,1);const m=h(2.5,.7,.18,1.12);h(5,-.6,0,1);t=0;sel=m[0]})();
 function seg(A){let i=A.findIndex(k=>k.t>t);if(i<0)i=A.length;const a=A[Math.max(0,i-1)],b=A[Math.min(A.length-1,i)];let u=b.t>a.t?(t-a.t)/(b.t-a.t):0;u=Math.min(1,Math.max(0,u));if(t<a.t||t>=b.t&&b===a)u=0;return[a,b,ez(a.e)(u)]}
 function applyT(){
- if(tr.p.length){const[a,b,e]=seg(tr.p);holder.position.lerpVectors(a.v,b.v,e)}
- if(tr.q.length){const[a,b,e]=seg(tr.q);holder.quaternion.copy(a.v).slerp(b.v,e)}
- if(tr.s.length){const[a,b,e]=seg(tr.s);holder.scale.lerpVectors(a.v,b.v,e)}
- if(tr.c.length){const[a,b,e]=seg(tr.c);camera.position.lerpVectors(a.v,b.v,e);orbit.target.lerpVectors(a.w,b.w,e)}
+ for(const id in store){const x=store[id],o=x.o;
+  if(x.p.length){const[a,b,e]=seg(x.p);o.position.lerpVectors(a.v,b.v,e)}
+  if(x.q.length){const[a,b,e]=seg(x.q);o.quaternion.copy(a.v).slerp(b.v,e)}
+  if(x.s.length){const[a,b,e]=seg(x.s);o.scale.lerpVectors(a.v,b.v,e)}}
+ if(ctr.length){const[a,b,e]=seg(ctr);camera.position.lerpVectors(a.v,b.v,e);orbit.target.lerpVectors(a.w,b.w,e)}
 }
 function autoKey(){
  const tk=tc.mode=='translate'?'p':tc.mode=='rotate'?'q':'s';
- (adv?[tk]:['p','q','s']).forEach(x=>{const k=tr[x].find(k=>Math.abs(k.t-t)<.06);if(k)put(k)});
+ (pro?[tk]:TR).forEach(x=>{const k=store[cur][x].find(k=>Math.abs(k.t-t)<.06);if(k)put(k)});
 }
-const grp=k=>(k.g&&!adv&&k.tk!='c')?['p','q','s'].flatMap(x=>tr[x]).filter(x=>x.g===k.g):[k];
+const grp=k=>(k.g&&!pro&&k.tk!='c')?TR.flatMap(x=>store[k.o][x]).filter(y=>y.g===k.g):[k];
 
 let hist=[],hi=0;
 const cl=k=>({...k,v:k.v.clone(),w:k.w&&k.w.clone()});
-const snap=()=>({tr:Object.fromEntries(TR.map(x=>[x,tr[x].map(cl)])),si:sel?tr[sel.tk].indexOf(sel):-1,st:sel&&sel.tk,hp:holder.position.clone(),hq:holder.quaternion.clone(),hs:holder.scale.clone()});
+const snap=()=>({st:Object.fromEntries(Object.entries(store).map(([id,x])=>[id,{p:x.p.map(cl),q:x.q.map(cl),s:x.s.map(cl),tp:x.o.position.clone(),tq:x.o.quaternion.clone(),ts:x.o.scale.clone()}])),c:ctr.map(cl),sel:sel?{tk:sel.tk,o:sel.o,i:arrOf(sel).indexOf(sel)}:null});
 function commit(){hist=hist.slice(0,hi+1);hist.push(snap());if(hist.length>80)hist.shift();hi=hist.length-1;renderKeys()}
-function go(d){const n=hi+d;if(n<0||n>=hist.length)return;hi=n;const h=hist[n];TR.forEach(x=>tr[x]=h.tr[x].map(cl));sel=h.si<0?null:tr[h.st][h.si];holder.position.copy(h.hp);holder.quaternion.copy(h.hq);holder.scale.copy(h.hs);setPlay(false);renderKeys()}
+function go(d){const n=hi+d;if(n<0||n>=hist.length)return;hi=n;const h=hist[n];
+ for(const id in h.st){const x=store[id];if(!x)continue;const y=h.st[id];x.p=y.p.map(cl);x.q=y.q.map(cl);x.s=y.s.map(cl);x.o.position.copy(y.tp);x.o.quaternion.copy(y.tq);x.o.scale.copy(y.ts)}
+ ctr.length=0;ctr.push(...h.c.map(cl));
+ const q=h.sel;sel=q?((q.tk=='c'?ctr:store[q.o]&&store[q.o][q.tk])||[])[q.i]||null:null;
+ setPlay(false);renderKeys()}
 $('#undo').onclick=()=>go(-1);$('#redo').onclick=()=>go(1);
 
 const rows=$$('.row'),lanes=$('#lanes'),ph=$('#ph');
 for(let i=0;i<=D;i++){const d=document.createElement('div');d.className='absolute top-0';d.style.left=i/D*100+'%';d.innerHTML=`<span class="absolute -translate-x-1/2">${i}s</span>`;$('#ruler').appendChild(d)}
 function renderKeys(){
  const g=sel?grp(sel):[];
- rows.forEach((r,ri)=>{const tk=TR[ri];r.innerHTML='';tr[tk].forEach(k=>{const d=document.createElement('div');d._k=k;d.className='kf'+(tk=='c'?' cam':'')+(g.includes(k)?' sel':'');d.style.left=k.t/D*100+'%';d.innerHTML='<i></i>';r.appendChild(d)})});
+ rows.forEach((r,ri)=>{const tk=TR4[ri];r.innerHTML='';lane(tk).forEach(k=>{const d=document.createElement('div');d._k=k;d.className='kf'+(tk=='c'?' cam':'')+(g.includes(k)?' sel':'');d.style.left=k.t/D*100+'%';d.innerHTML='<i></i>';r.appendChild(d)})});
+ $('#tgt').textContent=store[cur].name;
  $$('#eases [data-e]').forEach(b=>{b.classList.toggle('on',!!sel&&(b.dataset.e=='c'?Array.isArray(sel.e):+b.dataset.e===sel.e));b.style.opacity=sel?1:.4});
  $('#undo').style.opacity=hi>0?1:.3;$('#redo').style.opacity=hi<hist.length-1?1:.3;
  if(isOpen('bz'))bzDraw();
@@ -369,20 +392,19 @@ lanes.onpointerdown=e=>{
 };
 lanes.onpointermove=e=>{
  if(!drag)return;
- if(drag.k){drag.moved=1;const nt=Math.round(tx(e)*20)/20;grp(drag.k).forEach(k=>k.t=nt);t=nt;TR.forEach(x=>tr[x].sort((a,b)=>a.t-b.t));renderKeys()}else t=tx(e);
+ if(drag.k){drag.moved=1;const nt=Math.round(tx(e)*20)/20;grp(drag.k).forEach(k=>k.t=nt);t=nt;sortAll();renderKeys()}else t=tx(e);
  applyT();
 };
 lanes.onpointerup=lanes.onpointercancel=()=>{if(drag&&drag.moved)commit();drag=null};
 const vib=()=>navigator.vibrate&&navigator.vibrate(8);
 $('#add').onclick=()=>{
- if(adv){const tk=tc.mode=='translate'?'p':tc.mode=='rotate'?'q':'s';sel=setKey(tk,gid++);toast(NAME[tk]+' keyframe saved')}
- else{const g=gid++;sel=['p','q','s'].map(x=>setKey(x,g))[0]}
+ if(pro){const tk=tc.mode=='translate'?'p':tc.mode=='rotate'?'q':'s';sel=setKey(tk,gid++);toast(NAME[tk]+' keyframe saved')}
+ else{const g=gid++;sel=TR.map(x=>setKey(x,g,'model'))[0]}
  commit();vib();
 };
 $('#addc').onclick=()=>{sel=setKey('c',gid++);commit();vib();toast('Camera keyframe saved')};
-$$('.lb').forEach(b=>b.onclick=()=>{const tk=b.dataset.tk;if(tk!='c'&&!adv)return;sel=setKey(tk,gid++);commit();vib();toast(NAME[tk]+' keyframe saved')});
-$('#adv').onclick=()=>{adv=!adv;$('#adv').classList.toggle('on',adv);document.body.classList.toggle('adv',adv);renderKeys();toast(adv?'Advanced: tap a lane name to key one property':'Simple: keys move everything together')};
-$('#del').onclick=()=>{if(!sel)return;const dead=grp(sel);TR.forEach(x=>tr[x]=tr[x].filter(k=>!dead.includes(k)));sel=null;commit();applyT()};
+$$('.lb').forEach(b=>b.onclick=()=>{const tk=b.dataset.tk;if(tk!='c'&&!pro)return;sel=setKey(tk,gid++);commit();vib();toast(NAME[tk]+' keyframe saved')});
+$('#del').onclick=()=>{if(!sel)return;const dead=grp(sel);allArr().forEach(a=>{for(let i=a.length;i--;)if(dead.includes(a[i]))a.splice(i,1)});sel=null;commit();applyT()};
 $('#eases').onclick=e=>{const b=e.target.closest('[data-e]');if(!b||!sel)return;
  if(b.dataset.e=='c'){const c=Array.isArray(sel.e)?sel.e:EASES[sel.e];grp(sel).forEach(k=>k.e=[...c]);showPanel('bz');commit()}
  else{grp(sel).forEach(k=>k.e=+b.dataset.e);commit()}};
@@ -390,6 +412,91 @@ let spd=1;$('#spd').onclick=()=>{spd=spd===1?2:spd===2?.5:1;$('#spd').textConten
 const ICON={p:'<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg>',s:'<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/></svg>'};
 function setPlay(v){playing=v;$('#play').innerHTML=v?ICON.s:ICON.p}
 $('#play').onclick=()=>{if(!playing&&t>=D-.01)t=0;setPlay(!playing)};
+
+/* ---------- pro mode: rigged parts ---------- */
+let parts=[];const rest=new Map();
+const partName=o=>o.name||(o.isBone?'Bone':o.isMesh?'Mesh':'Group');
+function buildParts(){
+ parts=[];rest.clear();
+ const walk=(o,d)=>{for(const c of o.children){if(c.isLight||c.isCamera||parts.length>400)continue;
+  const named=!!c.name||c.isMesh||c.isBone;
+  if(named){parts.push({o:c,d});rest.set(c,{p:c.position.clone(),q:c.quaternion.clone(),s:c.scale.clone()})}
+  walk(c,named?d+1:d)}};
+ walk(model,0);
+}
+function renderParts(){
+ const L=$('#plist');L.innerHTML='';
+ if(!parts.length){L.textContent='This model has no separate parts.';L.className='text-[12px] text-zinc-500';return}
+ L.className='flex flex-col gap-0.5';
+ parts.forEach(x=>{const st=store[x.o.uuid],has=st&&TR.some(k=>st[k].length),b=document.createElement('button'),n=document.createElement('span'),m=document.createElement('span');
+  b.className='pr'+(x.o.uuid==cur?' on':'');b.style.paddingLeft=12+x.d*14+'px';
+  n.className='truncate';n.textContent=partName(x.o);m.className='text-zinc-500 text-[11px] shrink-0';m.textContent=(x.o.isBone?'Bone':x.o.isMesh?'Mesh':'Group')+(has?' \u00b7 keyed':'');
+  b.append(n,m);b.onclick=()=>{selectPart(x.o);showPanel(null)};L.appendChild(b)});
+}
+function selectPart(o){
+ cur=o?o.uuid:'model';
+ if(o&&!store[cur])store[cur]={o,name:partName(o),p:[],q:[],s:[]};
+ tc.attach(o||holder);
+ $('#pbar').style.display=o?'flex':'none';if(o)$('#pname').textContent=partName(o);
+ renderKeys();
+}
+function setModel(g){
+ selectPart(null);holder.remove(model);
+ Object.keys(store).forEach(id=>{if(id!='model')delete store[id]});
+ model=g;holder.add(model);buildParts();renderParts();commit();
+}
+function setPro(v){
+ pro=v;$('#adv').classList.toggle('on',v);document.body.classList.toggle('adv',v);$('#bParts').style.display=v?'block':'none';
+ if(!v){selectPart(null);if(isOpen('pp'))showPanel(null)}
+ renderKeys();toast(v?'Pro mode: key each property, tap the model to pick a part':'Pro mode off');
+}
+$('#adv').onclick=()=>setPro(!pro);
+$('#bParts').onclick=()=>showPanel(isOpen('pp')?null:'pp');
+$('#pclr').onclick=()=>selectPart(null);
+$('#pup').onclick=()=>{if(cur=='model')return;let p=store[cur].o.parent;while(p&&p!==model&&!parts.some(x=>x.o===p))p=p.parent;if(p&&p!==model)selectPart(p);else toast('Already the top part')};
+$('#prst').onclick=()=>{if(cur=='model')return;const o=store[cur].o,r=rest.get(o);if(!r)return;o.position.copy(r.p);o.quaternion.copy(r.q);o.scale.copy(r.s);commit();toast('Part reset to its rest pose')};
+$('#dPhone').onclick=()=>{setModel(makePhone());showPanel(null)};
+$('#dLap').onclick=()=>{setModel(makeLaptop());showPanel(null);demoLid()};
+function demoLid(){
+ const x=parts.find(p=>p.o.name==='Lid');if(!x)return;const o=x.o;
+ setPro(true);selectPart(o);
+ [[0,-1.9],[2.5,-.04],[5,-1.9]].forEach(([tt,a])=>{o.rotation.x=a;t=tt;sel=setKey('q',gid++)});
+ t=0;applyT();commit();toast('Lid keyed: open, close, open. Drag the ring to edit');
+}
+const rc=new THREE.Raycaster(),nd=new THREE.Vector2();let tap0=null;
+canvas.addEventListener('pointerdown',e=>{tap0={x:e.clientX,y:e.clientY,t:performance.now()}});
+canvas.addEventListener('pointerup',e=>{
+ if(!pro||!tap0||tc.dragging||tc.axis)return;
+ if(Math.hypot(e.clientX-tap0.x,e.clientY-tap0.y)>6||performance.now()-tap0.t>350)return;
+ const r=canvas.getBoundingClientRect();nd.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1);rc.setFromCamera(nd,camera);
+ const hit=rc.intersectObject(model,true)[0];if(!hit)return selectPart(null);
+ let o=hit.object;while(o&&o!==model&&!parts.some(x=>x.o===o))o=o.parent;
+ if(o&&o!==model)selectPart(o);
+});
+
+/* ---------- procedural laptop (hinged lid) ---------- */
+function lapTex(){const c=document.createElement('canvas');c.width=1024;c.height=704;const g=c.getContext('2d');
+ const l=g.createLinearGradient(0,0,1024,704);l.addColorStop(0,'#0f172a');l.addColorStop(.5,'#6d28d9');l.addColorStop(1,'#f97316');g.fillStyle=l;g.fillRect(0,0,1024,704);
+ const o=g.createRadialGradient(700,300,0,700,300,320);o.addColorStop(0,'rgba(255,255,255,.9)');o.addColorStop(.3,'rgba(255,160,230,.5)');o.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=o;g.fillRect(0,0,1024,704);
+ g.fillStyle='rgba(255,255,255,.14)';g.beginPath();g.roundRect(120,520,784,90,24);g.fill();g.fillStyle='#fff';g.font='600 64px Manrope,system-ui';g.fillText('Motion Studio',140,200);
+ const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t}
+function keysTex(){const c=document.createElement('canvas');c.width=1024;c.height=320;const g=c.getContext('2d');g.fillStyle='#0b0b0f';g.fillRect(0,0,1024,320);
+ g.fillStyle='#1c1c24';for(let r=0;r<5;r++)for(let k=0;k<14;k++){g.beginPath();g.roundRect(14+k*72,14+r*60,64,52,8);g.fill()}
+ const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t}
+function makeLaptop(){
+ const g=new THREE.Group(),metal=new THREE.MeshPhysicalMaterial({color:'#b9bec9',metalness:1,roughness:.24,clearcoat:.4,clearcoatRoughness:.25});
+ const slab=(w,d,h)=>{const G=new THREE.ExtrudeGeometry(rr(w,d,.07),{depth:h,bevelEnabled:true,bevelSize:.012,bevelThickness:.012,bevelSegments:4,curveSegments:16});G.rotateX(Math.PI/2);return G};
+ const base=new THREE.Mesh(slab(2,1.4,.06),metal);base.name='Base';
+ const kb=new THREE.Mesh(new THREE.PlaneGeometry(1.78,.56),new THREE.MeshStandardMaterial({map:keysTex(),roughness:.6}));kb.rotation.x=-Math.PI/2;kb.position.set(0,.013,-.2);kb.name='Keyboard';
+ const pad=new THREE.Mesh(new THREE.PlaneGeometry(.72,.44),new THREE.MeshStandardMaterial({color:'#8d93a0',metalness:.8,roughness:.35}));pad.rotation.x=-Math.PI/2;pad.position.set(0,.013,.4);pad.name='Trackpad';
+ const lid=new THREE.Group();lid.name='Lid';lid.position.set(0,.032,-.7);lid.rotation.x=-1.9;
+ const sg=slab(2,1.4,.05);sg.translate(0,.05,.7);const shell=new THREE.Mesh(sg,metal);shell.name='Lid shell';
+ const sc=new THREE.PlaneGeometry(1.88,1.28);sc.rotateX(Math.PI/2);
+ const scr=new THREE.Mesh(sc,new THREE.MeshStandardMaterial({color:'#000',roughness:.1,emissive:'#fff',emissiveMap:lapTex(),emissiveIntensity:.95}));scr.position.set(0,-.0135,.7);scr.name='Screen';
+ const logo=new THREE.Mesh(new THREE.CircleGeometry(.12,40),new THREE.MeshStandardMaterial({color:'#000',emissive:'#fff',emissiveIntensity:2.2}));logo.rotation.x=-Math.PI/2;logo.position.set(0,.0635,.7);logo.name='Logo';
+ lid.add(shell,scr,logo);g.add(base,kb,pad,lid);g.position.set(0,-.85,.2);
+ g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});return g;
+}
 
 /* ---------- lighting panel ---------- */
 let az=37,el=40,HZ=3;
@@ -415,10 +522,10 @@ LC.forEach((x,i)=>{const[n,a,b,st]=x,d=document.createElement('label');d.classNa
 LK.forEach((x,i)=>{const d=document.createElement('label');d.className='text-[12px] font-semibold text-zinc-400 flex-1';d.innerHTML=`<div class="pb-1">${x[0]}</div><input type="color">`;
  const c=d.querySelector('input');c.oninput=()=>T[x[1]].set(c.value);$('#lcols').appendChild(d);x.c=c});
 function syncLight(){LC.forEach(x=>{const v=x[4]();x.r.value=v;x.o.textContent=(+v).toFixed(x[3]<1?2:0)});LK.forEach(x=>x.c.value='#'+T[x[1]].getHexString())}
-function showPanel(id){['lp','bz','ex'].forEach(p=>$('#'+p).style.display=p==id?'block':'none');$('#bLight').classList.toggle('on',id=='lp');if(id=='bz')bzDraw()}
+function showPanel(id){['lp','bz','ex','pp'].forEach(p=>$('#'+p).style.display=p==id?'block':'none');$('#bLight').classList.toggle('on',id=='lp');if(id=='bz')bzDraw();if(id=='pp')renderParts()}
 const isOpen=id=>$('#'+id).style.display=='block';
 $('#bLight').onclick=()=>showPanel(isOpen('lp')?null:'lp');$('#lclose').onclick=()=>showPanel(null);
-$('#bExport').onclick=()=>showPanel(isOpen('ex')?null:'ex');$('#exclose').onclick=()=>{if(!exporting)showPanel(null)};$('#bzclose').onclick=()=>showPanel(null);
+$('#bExport').onclick=()=>showPanel(isOpen('ex')?null:'ex');$('#exclose').onclick=()=>{if(!exporting)showPanel(null)};$('#bzclose').onclick=()=>showPanel(null);$('#ppclose').onclick=()=>showPanel(null);
 $('#lreset').onclick=()=>{az=37;el=40;placeKey();renderer.toneMappingExposure=1.05;HZ=3;bloom.radius=.6;floor.material.roughness=.38;setPreset(T.n)};
 
 /* ---------- custom bezier editor ---------- */
@@ -470,7 +577,7 @@ $('#exgo').onclick=async()=>{
   const off=new THREE.Vector3(),Y=new THREE.Vector3(0,1,0);
   for(let i=0;i<N&&!cancelX&&!err;i++){
    t=i/fps;applyT();dust.rotation.y+=.0012*60/fps;
-   if(orbit.autoRotate&&!tr.c.length){off.copy(camera.position).sub(orbit.target).applyAxisAngle(Y,-2*Math.PI/60*orbit.autoRotateSpeed/fps);camera.position.copy(orbit.target).add(off)}
+   if(orbit.autoRotate&&!ctr.length){off.copy(camera.position).sub(orbit.target).applyAxisAngle(Y,-2*Math.PI/60*orbit.autoRotateSpeed/fps);camera.position.copy(orbit.target).add(off)}
    camera.lookAt(orbit.target);composer.render();
    const fr=new VideoFrame(canvas,{timestamp:Math.round(i*1e6/fps),duration:Math.round(1e6/fps)});
    enc.encode(fr,{keyFrame:i%(fps*2)==0});fr.close();
@@ -500,7 +607,7 @@ function tick(){
  timeEl.textContent=`0:${String(Math.floor(t)).padStart(2,'0')}.${String(Math.floor(t%1*100)).padStart(2,'0')}`;
  requestAnimationFrame(tick);
 }
-setPreset('clean',true);toast('Import a .glb, or a .zip with textures');setPlay(true);applyT();hist=[snap()];renderKeys();tick();
+setPreset('clean',true);toast('Import a .glb, or a .zip with textures');setPlay(true);buildParts();renderParts();applyT();hist=[snap()];renderKeys();tick();
 </script>
 </body>
 </html>
