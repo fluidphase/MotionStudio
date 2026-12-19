@@ -45,6 +45,7 @@ input[type=color]{width:100%;height:34px;border:0;padding:0;border-radius:10px;b
 #exbar{transition:width .15s linear}
 .pr{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;padding:11px 12px;border-radius:14px;font-size:13px;font-weight:600;color:#d4d4d8;text-align:left}
 .pr.on{background:rgba(255,255,255,.12);color:#fff}
+.chip.lite-on{background:#fbbf24;color:#09090b;border-color:transparent;box-shadow:0 4px 18px rgba(251,191,36,.3)}
 </style>
 </head>
 <body class="text-zinc-100">
@@ -135,6 +136,7 @@ input[type=color]{width:100%;height:34px;border:0;padding:0;border-radius:10px;b
     <button id="pstack" class="sw"><span>Stack on current animation</span><i></i></button>
     <div class="flex gap-2 pt-2"><button id="pclear" class="chip glass flex-1">Clear target</button><button id="pclearc" class="chip glass flex-1">Clear camera</button></div>
   </div>
+  <button id="bLite" class="glass chip absolute right-3 !px-4 !py-3" style="top:calc(max(env(safe-area-inset-top),12px) + 270px)">&#9889; Lite</button>
   <div id="toast" class="glass rounded-full px-4 py-2 text-[12.5px] font-semibold absolute left-1/2 -translate-x-1/2 opacity-0 pointer-events-none transition-opacity duration-300 whitespace-nowrap" style="bottom:122px"></div>
 </section>
 
@@ -463,7 +465,7 @@ function selectPart(o){
 function setModel(g){
  selectPart(null);holder.remove(model);
  Object.keys(store).forEach(id=>{if(id!='model')delete store[id]});
- model=g;holder.add(model);buildParts();renderParts();commit();
+ model=g;holder.add(model);buildParts();renderParts();if(lite)liteMats();commit();
 }
 function setPro(v){
  pro=v;$('#adv').classList.toggle('on',v);document.body.classList.toggle('adv',v);$('#bParts').style.display=v?'block':'none';
@@ -582,6 +584,24 @@ $('#pclear').onclick=()=>{const x=store[cur];x.p=[];x.q=[];x.s=[];setPose(x.o,ba
 $('#pclearc').onclick=()=>{ctr.length=0;sel=null;commit();toast('Camera animation cleared')};
 $('#bPresets').onclick=()=>showPanel(isOpen('prp')?null:'prp');$('#prpclose').onclick=()=>showPanel(null);
 
+/* ---------- performance (Lite mode) ---------- */
+let lite=false,liteSave=null,skipF=false;
+const perf={n:0,t0:performance.now(),low:0,shown:false};
+document.addEventListener('visibilitychange',()=>{perf.n=0;perf.t0=performance.now();perf.low=0});
+function liteMats(){model.traverse(o=>{const m=o.material;if(!m)return;(Array.isArray(m)?m:[m]).forEach(x=>{
+ if(!x.isMeshPhysicalMaterial)return;
+ if(lite){if(x.userData.cc===undefined)x.userData.cc=x.clearcoat;x.clearcoat=0}else if(x.userData.cc!==undefined)x.clearcoat=x.userData.cc})})}
+function setLite(v,quiet){
+ if(v===lite)return;lite=v;
+ if(v){liteSave={shadows:S.shadows,sparkles:S.sparkles,glow:S.glow};S.shadows=S.sparkles=S.glow=0}
+ else if(liteSave)Object.assign(S,liteSave);
+ stageApply();liteMats();
+ const pr=v?1:Math.min(devicePixelRatio,2);renderer.setPixelRatio(pr);composer.setPixelRatio(pr);resize();
+ $('#bLite').classList.toggle('lite-on',v);
+ if(!quiet)toast(v?'Lite mode: no bloom, shadows or sparkles, 30 fps preview':'Full quality');
+}
+$('#bLite').onclick=()=>setLite(!lite);
+
 /* ---------- lighting panel ---------- */
 let az=37,el=40,HZ=3;
 const placeKey=()=>{const a=az*Math.PI/180,e=el*Math.PI/180;key.position.set(Math.sin(a)*Math.cos(e)*7,Math.sin(e)*7,Math.cos(a)*Math.cos(e)*7)};placeKey();
@@ -650,6 +670,7 @@ $('#exgo').onclick=async()=>{
  let cfg=null;
  for(const codec of['avc1.640034','avc1.64002a','avc1.4d0034','avc1.42003e']){const c={codec,width:w,height:h,bitrate,framerate:fps,avc:{format:'avc'}};try{if((await VideoEncoder.isConfigSupported(c)).supported){cfg=c;break}}catch{}}
  if(!cfg)return toast('This device cannot encode H.264 at that size. Try 720p');
+ const wasLite=lite;if(wasLite)setLite(false,true);
  exporting=true;cancelX=false;setPlay(false);
  const pr=renderer.getPixelRatio(),t0=t,btn=$('#exgo'),was={tc:tc.visible,ob:orbit.enabled};
  btn.textContent='Cancel';tc.visible=false;orbit.enabled=false;
@@ -673,7 +694,7 @@ $('#exgo').onclick=async()=>{
   try{enc.close()}catch{}
  }catch(e){err=e}
  exporting=false;tc.visible=was.tc;orbit.enabled=was.ob;
- renderer.setPixelRatio(pr);composer.setPixelRatio(pr);t=t0;resize();applyT();
+ renderer.setPixelRatio(pr);composer.setPixelRatio(pr);t=t0;resize();applyT();if(wasLite)setLite(true,true);
  btn.textContent='Render MP4';$('#exbar').style.width='0';
  if(err){console.error(err);return toast('Export failed. Try 720p or 30 fps')}
  if(!out)return toast('Export cancelled');
@@ -686,7 +707,9 @@ function tick(){
  const dt=Math.min(clock.getDelta(),.05);
  if(exporting){requestAnimationFrame(tick);return}
  if(playing){t+=dt*spd;if(t>D)t%=D;applyT()}
- easeLook();orbit.update();composer.render();
+ easeLook();orbit.update();
+ if(lite){skipF=!skipF;if(skipF)renderer.render(scene,camera)}else composer.render();
+ if(!perf.shown&&!lite){perf.n++;const now=performance.now();if(now-perf.t0>3000){const fps=perf.n*1000/(now-perf.t0);perf.n=0;perf.t0=now;if(fps<34){if(++perf.low>=2){perf.shown=true;toast('Choppy? Tap \u26a1 Lite for a smoother preview')}}else perf.low=0}}
  ph.style.left=t/D*100+'%';
  timeEl.textContent=`${Math.floor(t/60)}:${String(Math.floor(t%60)).padStart(2,'0')}.${String(Math.floor(t%1*100)).padStart(2,'0')}`;
  requestAnimationFrame(tick);
