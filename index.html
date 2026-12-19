@@ -109,7 +109,7 @@ input[type=color]{width:100%;height:34px;border:0;padding:0;border-radius:10px;b
       <div class="flex-1 min-w-0"><div id="bzval" class="text-[12px] tabular-nums text-zinc-300 pb-3 leading-5"></div><div id="bzpre" class="flex flex-wrap gap-1.5"></div></div>
     </div>
   </div>
-  <button id="bParts" class="glass chip absolute right-3 !px-4 !py-3" style="display:none;top:calc(max(env(safe-area-inset-top),12px) + 270px)">&#9703; Parts</button>
+  <button id="bParts" class="glass chip absolute right-[120px] !px-4 !py-3" style="display:none;top:calc(max(env(safe-area-inset-top),12px) + 216px)">&#9703; Parts</button>
   <div id="pbar" class="glass absolute left-1/2 -translate-x-1/2 items-center gap-0.5 rounded-full p-1" style="display:none;bottom:68px">
     <span id="pname" class="px-3 text-[13px] font-semibold max-w-[140px] truncate"></span>
     <button id="pup" class="btn !w-9 !h-9 text-[16px]" title="Select parent part">&#8593;</button><button id="prst" class="btn !w-9 !h-9 text-[16px]" title="Reset part pose">&#8634;</button><button id="pclr" class="btn !w-9 !h-9 text-[15px]" title="Back to whole model">&#10005;</button>
@@ -119,6 +119,22 @@ input[type=color]{width:100%;height:34px;border:0;padding:0;border-radius:10px;b
     <div class="flex items-center gap-2 pb-3 flex-wrap"><span class="text-[12px] text-zinc-500">Try</span><button id="dLap" class="chip glass !py-1.5">Laptop with hinge</button><button id="dPhone" class="chip glass !py-1.5">Phone</button></div>
     <div id="plist" class="flex flex-col gap-0.5"></div>
   </div>
+  <button id="bPresets" class="glass chip absolute right-[126px] !px-4 !py-3" style="top:calc(max(env(safe-area-inset-top),12px) + 162px)">&#10023; Presets</button>
+  <div id="dp" class="absolute inset-x-3 rounded-[26px] p-4" style="display:none;bottom:72px;max-height:60%;background:rgba(9,9,11,.74);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid rgba(255,255,255,.1)">
+    <div class="flex items-center justify-between pb-3"><b class="text-[15px]">Video length</b><button id="dpclose" class="chip on !py-1.5">Done</button></div>
+    <div id="dchips" class="flex flex-wrap gap-2 pb-3"><button class="chip glass" data-d="3">3s</button><button class="chip glass on" data-d="5">5s</button><button class="chip glass" data-d="8">8s</button><button class="chip glass" data-d="10">10s</button><button class="chip glass" data-d="15">15s</button><button class="chip glass" data-d="30">30s</button></div>
+    <div class="flex items-center gap-3 pb-3"><button id="dm" class="btn glass text-[22px]">&minus;</button><div id="dval" class="text-[24px] font-bold tabular-nums flex-1 text-center">5.0s</div><button id="dpl" class="btn glass text-[22px]">+</button></div>
+    <button id="dstretch" class="sw on"><span>Stretch keyframes</span><i></i></button>
+    <div class="text-[11.5px] text-zinc-500 pt-2 px-1">On: your animation speeds up or slows down to fit the new length. Off: keyframes stay put.</div>
+  </div>
+  <div id="prp" class="absolute inset-x-3 rounded-[26px] p-4 overflow-y-auto" style="display:none;bottom:72px;max-height:60%;background:rgba(9,9,11,.74);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid rgba(255,255,255,.1)">
+    <div class="flex items-center justify-between pb-1"><b class="text-[15px]">Presets</b><button id="prpclose" class="chip on !py-1.5">Done</button></div>
+    <div id="ptgt" class="text-[12px] text-zinc-500 pb-3"></div>
+    <div class="text-[12px] font-semibold text-zinc-400 pb-1.5">Motion</div><div id="pmod" class="flex flex-wrap gap-2 pb-3"></div>
+    <div class="text-[12px] font-semibold text-zinc-400 pb-1.5">Camera</div><div id="pcam" class="flex flex-wrap gap-2 pb-3"></div>
+    <button id="pstack" class="sw"><span>Stack on current animation</span><i></i></button>
+    <div class="flex gap-2 pt-2"><button id="pclear" class="chip glass flex-1">Clear target</button><button id="pclearc" class="chip glass flex-1">Clear camera</button></div>
+  </div>
   <div id="toast" class="glass rounded-full px-4 py-2 text-[12.5px] font-semibold absolute left-1/2 -translate-x-1/2 opacity-0 pointer-events-none transition-opacity duration-300 whitespace-nowrap" style="bottom:122px"></div>
 </section>
 
@@ -126,7 +142,7 @@ input[type=color]{width:100%;height:34px;border:0;padding:0;border-radius:10px;b
   <div class="flex items-center gap-3">
     <button id="play" class="btn bg-white text-black !w-12 !h-12"></button>
     <div class="leading-tight">
-      <div id="time" class="text-[22px] font-bold tabular-nums tracking-tight">0:00.00</div>
+      <div class="flex items-baseline gap-1"><div id="time" class="text-[19px] font-bold tabular-nums tracking-tight">0:00.00</div><button id="dur" class="text-[12px] font-semibold text-zinc-500 tabular-nums py-1 px-1">/ 5.0s</button></div>
       <button id="adv" class="chip glass !py-1 !px-2.5 !text-[11px] mt-0.5">Pro mode</button>
     </div>
     <div class="ml-auto flex gap-2 items-center">
@@ -325,7 +341,7 @@ vp.ondragover=e=>e.preventDefault();
 vp.ondrop=e=>{e.preventDefault();const i=$('#file');i.files=e.dataTransfer.files;i.onchange({target:i})};
 
 /* ---------- timeline ---------- */
-const D=5, EASES=[[.65,0,.35,1],[.16,1,.3,1],[.7,0,.84,0],[0,0,1,1]];
+let D=5;const EASES=[[.65,0,.35,1],[.16,1,.3,1],[.7,0,.84,0],[0,0,1,1]];
 function bez([x1,y1,x2,y2]){return u=>{if(u<=0)return 0;if(u>=1)return 1;let t=u;
  for(let i=0;i<8;i++){const x=3*(1-t)**2*t*x1+3*(1-t)*t*t*x2+t**3-u,d=3*(1-t)**2*x1+6*(1-t)*t*(x2-x1)+3*t*t*(1-x2);if(Math.abs(d)<1e-6)break;t-=x/d}
  t=Math.min(1,Math.max(0,t));return 3*(1-t)**2*t*y1+3*(1-t)*t*t*y2+t**3}}
@@ -348,12 +364,16 @@ function setKey(tk,g,id=cur){
 (function(){const h=(tt,y,py,s)=>{holder.rotation.set(0,y,0);holder.position.set(0,py,0);holder.scale.setScalar(s);t=tt;const g=gid++;return TR.map(x=>setKey(x,g))};
  h(0,-.6,0,1);const m=h(2.5,.7,.18,1.12);h(5,-.6,0,1);t=0;sel=m[0]})();
 function seg(A){let i=A.findIndex(k=>k.t>t);if(i<0)i=A.length;const a=A[Math.max(0,i-1)],b=A[Math.min(A.length-1,i)];let u=b.t>a.t?(t-a.t)/(b.t-a.t):0;u=Math.min(1,Math.max(0,u));if(t<a.t||t>=b.t&&b===a)u=0;return[a,b,ez(a.e)(u)]}
+const _tg=new THREE.Vector3(),_oa=new THREE.Vector3(),_ob=new THREE.Vector3(),_q=new THREE.Quaternion(),_q2=new THREE.Quaternion();
 function applyT(){
  for(const id in store){const x=store[id],o=x.o;
   if(x.p.length){const[a,b,e]=seg(x.p);o.position.lerpVectors(a.v,b.v,e)}
   if(x.q.length){const[a,b,e]=seg(x.q);o.quaternion.copy(a.v).slerp(b.v,e)}
   if(x.s.length){const[a,b,e]=seg(x.s);o.scale.lerpVectors(a.v,b.v,e)}}
- if(ctr.length){const[a,b,e]=seg(ctr);camera.position.lerpVectors(a.v,b.v,e);orbit.target.lerpVectors(a.w,b.w,e)}
+ if(ctr.length){const[a,b,e]=seg(ctr);
+  _tg.lerpVectors(a.w,b.w,e);_oa.subVectors(a.v,a.w);_ob.subVectors(b.v,b.w);const la=_oa.length(),lb=_ob.length();
+  _oa.normalize();_ob.normalize();_q.setFromUnitVectors(_oa,_ob);_q2.identity().slerp(_q,e);
+  camera.position.copy(_oa.applyQuaternion(_q2).multiplyScalar(la+(lb-la)*e)).add(_tg);orbit.target.copy(_tg)}
 }
 function autoKey(){
  const tk=tc.mode=='translate'?'p':tc.mode=='rotate'?'q':'s';
@@ -373,7 +393,7 @@ function go(d){const n=hi+d;if(n<0||n>=hist.length)return;hi=n;const h=hist[n];
 $('#undo').onclick=()=>go(-1);$('#redo').onclick=()=>go(1);
 
 const rows=$$('.row'),lanes=$('#lanes'),ph=$('#ph');
-for(let i=0;i<=D;i++){const d=document.createElement('div');d.className='absolute top-0';d.style.left=i/D*100+'%';d.innerHTML=`<span class="absolute -translate-x-1/2">${i}s</span>`;$('#ruler').appendChild(d)}
+buildRuler();
 function renderKeys(){
  const g=sel?grp(sel):[];
  rows.forEach((r,ri)=>{const tk=TR4[ri];r.innerHTML='';lane(tk).forEach(k=>{const d=document.createElement('div');d._k=k;d.className='kf'+(tk=='c'?' cam':'')+(g.includes(k)?' sel':'');d.style.left=k.t/D*100+'%';d.innerHTML='<i></i>';r.appendChild(d)})});
@@ -498,6 +518,70 @@ function makeLaptop(){
  g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});return g;
 }
 
+/* ---------- video length ---------- */
+function buildRuler(){const R=$('#ruler');R.innerHTML='';const st=D<=10?1:D<=20?2:D<=40?5:10;
+ for(let i=0;i<=D+1e-6;i+=st){const d=document.createElement('div');d.className='absolute top-0';d.style.left=i/D*100+'%';d.innerHTML=`<span class="absolute -translate-x-1/2">${i}s</span>`;R.appendChild(d)}}
+let stretchK=true;
+function setDuration(n){
+ if(exporting)return;n=Math.min(60,Math.max(1,Math.round(n*2)/2));if(n===D)return;
+ const r=n/D;allArr().forEach(a=>a.forEach(k=>{k.t=stretchK?Math.round(k.t*r*20)/20:Math.min(k.t,n)}));
+ t=stretchK?t*r:Math.min(t,n);D=n;sortAll();buildRuler();
+ $('#dur').textContent=`/ ${D.toFixed(1)}s`;$('#dval').textContent=D.toFixed(1)+'s';
+ $$('#dchips .chip').forEach(c=>c.classList.toggle('on',+c.dataset.d===D));exInfo();applyT();commit();
+}
+$('#dur').onclick=()=>showPanel(isOpen('dp')?null:'dp');$('#dpclose').onclick=()=>showPanel(null);
+$('#dchips').onclick=e=>{const b=e.target.closest('[data-d]');b&&setDuration(+b.dataset.d)};
+$('#dm').onclick=()=>setDuration(D-.5);$('#dpl').onclick=()=>setDuration(D+.5);
+$('#dstretch').onclick=e=>{stretchK=e.currentTarget.classList.toggle('on')};
+
+/* ---------- preset animations ---------- */
+const dg=Math.PI/180,OS=[.34,1.56,.64,1];
+const Q=(x=0,y=0,z=0)=>new THREE.Quaternion().setFromEuler(new THREE.Euler(x,y,z));
+const PM={ // [properties, [[time 0-1, offsets, ease]]]
+ 'Turntable':['q',[0,.25,.5,.75,1].map(f=>[f,{ry:f*360*dg},3])],
+ 'Float':['p',[[0,{y:0},0],[.5,{y:.22},0],[1,{y:0},0]]],
+ 'Sway':['q',[[0,{ry:-25*dg,rx:5*dg},0],[.5,{ry:25*dg,rx:-5*dg},0],[1,{ry:-25*dg,rx:5*dg},0]]],
+ 'Hero reveal':['pqs',[[0,{y:-.5,ry:-55*dg,s:.55},0],[.55,{y:.05,ry:6*dg,s:1.06},1],[1,{y:0,ry:0,s:1},0]]],
+ 'Bounce in':['s',[[0,{s:.01},OS],[.5,{s:1},3],[1,{s:1},3]]],
+ 'Flip':['q',[[0,{rx:0},3],[.1,{rx:0},3],[.2,{rx:90*dg},3],[.3,{rx:180*dg},3],[.4,{rx:270*dg},3],[.5,{rx:360*dg},3],[1,{rx:360*dg},3]]],
+ 'Tilt up':['pq',[[0,{y:-.3,rx:-50*dg},1],[.6,{y:0,rx:0},0],[1,{y:0,rx:0},0]]],
+ 'Pulse':['s',[[0,{s:1},0],[.5,{s:1.15},0],[1,{s:1},0]]]
+};
+const PC={ // camera: azimuth, elevation (degrees), distance
+ 'Orbit':[0,45,90,135,180,225,270,315,360].map(a=>[a/360,{az:a,el:10,d:5.2},3]),
+ 'Push in':[[0,{az:20,el:8,d:8.5},0],[1,{az:4,el:5,d:3.6},0]],
+ 'Pull back':[[0,{az:-4,el:5,d:3.6},0],[1,{az:-20,el:8,d:8.5},0]],
+ 'Crane up':[[0,{az:-15,el:-4,d:4.8},0],[1,{az:15,el:32,d:5.8},0]],
+ 'Sweep':[[0,{az:-35,el:8,d:5.2},0],[.5,{az:35,el:8,d:5.2},0],[1,{az:-35,el:8,d:5.2},0]]
+};
+const camAt=(az,el,d)=>new THREE.Vector3(Math.sin(az*dg)*Math.cos(el*dg)*d,Math.sin(el*dg)*d,Math.cos(az*dg)*Math.cos(el*dg)*d);
+function baseOf(id){const x=store[id];if(id=='model')return{p:new THREE.Vector3(),q:Q(0,-.4,0),s:new THREE.Vector3(1,1,1)};
+ const r=rest.get(x.o);return r?{p:r.p.clone(),q:r.q.clone(),s:r.s.clone()}:{p:x.o.position.clone(),q:x.o.quaternion.clone(),s:x.o.scale.clone()}}
+function setPose(o,b,v,props){
+ if(props.includes('p'))o.position.set(b.p.x+(v.x||0),b.p.y+(v.y||0),b.p.z+(v.z||0));
+ if(props.includes('q'))o.quaternion.copy(b.q).multiply(Q(v.rx||0,v.ry||0,v.rz||0));
+ if(props.includes('s')){const m=v.s??1;o.scale.set(b.s.x*m,b.s.y*m,b.s.z*m)}
+}
+function applyMotion(name){
+ const[props,keys]=PM[name],x=store[cur],b=baseOf(cur),stack=$('#pstack').classList.contains('on');
+ [...(stack?props:'pqs')].forEach(k=>x[k]=[]);
+ if(!stack)setPose(x.o,b,{},'pqs');
+ keys.forEach(([f,v,e])=>{const g=gid++;t=Math.round(f*D*20)/20;setPose(x.o,b,v,props);[...props].forEach(k=>{sel=setKey(k,g);sel.e=Array.isArray(e)?[...e]:e})});
+ t=0;applyT();commit();setPlay(true);toast(`${name} on ${x.name}`);
+}
+function applyCam(name){
+ ctr.length=0;
+ PC[name].forEach(([f,v,e])=>{t=Math.round(f*D*20)/20;camera.position.copy(camAt(v.az,v.el,v.d));orbit.target.set(0,0,0);sel=setKey('c',gid++);sel.e=e});
+ t=0;applyT();commit();setPlay(true);toast(`${name} camera added`);
+}
+function addChip(box,n,fn){const b=document.createElement('button');b.className='chip glass';b.textContent=n;b.onclick=fn;$(box).appendChild(b)}
+Object.keys(PM).forEach(n=>addChip('#pmod',n,()=>applyMotion(n)));
+Object.keys(PC).forEach(n=>addChip('#pcam',n,()=>applyCam(n)));
+$('#pstack').onclick=e=>e.currentTarget.classList.toggle('on');
+$('#pclear').onclick=()=>{const x=store[cur];x.p=[];x.q=[];x.s=[];setPose(x.o,baseOf(cur),{},'pqs');sel=null;applyT();commit();toast(`${x.name} animation cleared`)};
+$('#pclearc').onclick=()=>{ctr.length=0;sel=null;commit();toast('Camera animation cleared')};
+$('#bPresets').onclick=()=>showPanel(isOpen('prp')?null:'prp');$('#prpclose').onclick=()=>showPanel(null);
+
 /* ---------- lighting panel ---------- */
 let az=37,el=40,HZ=3;
 const placeKey=()=>{const a=az*Math.PI/180,e=el*Math.PI/180;key.position.set(Math.sin(a)*Math.cos(e)*7,Math.sin(e)*7,Math.cos(a)*Math.cos(e)*7)};placeKey();
@@ -522,7 +606,7 @@ LC.forEach((x,i)=>{const[n,a,b,st]=x,d=document.createElement('label');d.classNa
 LK.forEach((x,i)=>{const d=document.createElement('label');d.className='text-[12px] font-semibold text-zinc-400 flex-1';d.innerHTML=`<div class="pb-1">${x[0]}</div><input type="color">`;
  const c=d.querySelector('input');c.oninput=()=>T[x[1]].set(c.value);$('#lcols').appendChild(d);x.c=c});
 function syncLight(){LC.forEach(x=>{const v=x[4]();x.r.value=v;x.o.textContent=(+v).toFixed(x[3]<1?2:0)});LK.forEach(x=>x.c.value='#'+T[x[1]].getHexString())}
-function showPanel(id){['lp','bz','ex','pp'].forEach(p=>$('#'+p).style.display=p==id?'block':'none');$('#bLight').classList.toggle('on',id=='lp');if(id=='bz')bzDraw();if(id=='pp')renderParts()}
+function showPanel(id){['lp','bz','ex','pp','dp','prp'].forEach(p=>$('#'+p).style.display=p==id?'block':'none');$('#bLight').classList.toggle('on',id=='lp');if(id=='bz')bzDraw();if(id=='pp')renderParts();if(id=='prp')$('#ptgt').textContent='Motion applies to: '+store[cur].name}
 const isOpen=id=>$('#'+id).style.display=='block';
 $('#bLight').onclick=()=>showPanel(isOpen('lp')?null:'lp');$('#lclose').onclick=()=>showPanel(null);
 $('#bExport').onclick=()=>showPanel(isOpen('ex')?null:'ex');$('#exclose').onclick=()=>{if(!exporting)showPanel(null)};$('#bzclose').onclick=()=>showPanel(null);$('#ppclose').onclick=()=>showPanel(null);
@@ -604,7 +688,7 @@ function tick(){
  if(playing){t+=dt*spd;if(t>D)t%=D;applyT()}
  easeLook();orbit.update();composer.render();
  ph.style.left=t/D*100+'%';
- timeEl.textContent=`0:${String(Math.floor(t)).padStart(2,'0')}.${String(Math.floor(t%1*100)).padStart(2,'0')}`;
+ timeEl.textContent=`${Math.floor(t/60)}:${String(Math.floor(t%60)).padStart(2,'0')}.${String(Math.floor(t%1*100)).padStart(2,'0')}`;
  requestAnimationFrame(tick);
 }
 setPreset('clean',true);toast('Import a .glb, or a .zip with textures');setPlay(true);buildParts();renderParts();applyT();hist=[snap()];renderKeys();tick();
