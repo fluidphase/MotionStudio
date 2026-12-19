@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Motion Studio</title>
+<meta name="claude:search" content="A mobile-first 3D motion editor with cinematic lighting and bloom. Drag Move, Rotate and Scale gizmos on a metallic smartphone mockup or an imported .glb, then set keyframes on a CapCut-style glass timeline with cubic-bezier easing. Resembles CapCut, Spline or Blender in a phone-friendly form.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎬</text></svg>">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/build/mp4-muxer.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+html,body{height:100%;margin:0;background:#09090b;font-family:'Manrope',system-ui,sans-serif;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+body{user-select:none;-webkit-user-select:none}
+canvas{display:block;touch-action:none;outline:none}
+.glass{background:rgba(24,24,27,.45);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.09)}
+.chip{padding:8px 13px;border-radius:999px;font-size:12.5px;font-weight:600;color:#a1a1aa;transition:all .25s cubic-bezier(.65,0,.35,1);white-space:nowrap}
+.chip.on{background:#fafafa;color:#09090b;box-shadow:0 4px 18px rgba(255,255,255,.18)}
+.btn{display:grid;place-items:center;width:44px;height:44px;border-radius:999px;transition:transform .15s,background .2s}
+.btn:active{transform:scale(.92)}
+.kf{position:absolute;top:50%;width:34px;height:34px;transform:translate(-50%,-50%);display:grid;place-items:center;touch-action:none;cursor:grab}
+.kf i{width:12px;height:12px;background:#d4d4d8;transform:rotate(45deg);border-radius:3px;transition:all .18s}
+.kf.sel i{background:#fbbf24;box-shadow:0 0 16px #fbbf24b0;transform:rotate(45deg) scale(1.3)}
+.row{position:relative;height:30px;border-radius:12px;background:rgba(255,255,255,.035)}
+#ph{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:#fff;box-shadow:0 0 12px rgba(255,255,255,.6);pointer-events:none;z-index:5}
+#ph::before{content:"";position:absolute;top:-2px;left:-5px;width:12px;height:12px;border-radius:4px;background:#fff}
+.rb{width:46px;height:46px;border-radius:17px;display:grid;place-items:center;color:#a1a1aa;font-size:11px;font-weight:700;transition:all .25s cubic-bezier(.65,0,.35,1)}
+.rb.on{background:#fafafa;color:#09090b;box-shadow:0 4px 18px rgba(255,255,255,.18)}
+.rb:active{transform:scale(.92)}
+.kf.cam i{background:#67e8f9}.kf.cam.sel i{background:#22d3ee;box-shadow:0 0 16px #22d3eeb0}
+.sw{display:flex;justify-content:space-between;align-items:center;width:100%;padding:10px 12px;border-radius:14px;font-size:13px;font-weight:600;color:#a1a1aa}
+.sw i{width:34px;height:20px;border-radius:99px;background:rgba(255,255,255,.14);position:relative;transition:.25s}
+.sw i::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:.25s cubic-bezier(.65,0,.35,1)}
+.sw.on{color:#fafafa}.sw.on i{background:#fbbf24}.sw.on i::after{transform:translateX(14px)}
+.lb{height:30px;display:flex;align-items:center;white-space:nowrap}
+.adv .lb:not([data-tk=c])::after{content:"+";margin-left:3px;color:#fbbf24;font-size:13px}
+.lb[data-tk=c]{color:#67e8f9}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:4px;border-radius:99px;background:rgba(255,255,255,.2);outline:none;margin:12px 0 8px}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.5)}
+input[type=range]::-moz-range-thumb{width:22px;height:22px;border:0;border-radius:50%;background:#fff}
+input[type=color]{width:100%;height:34px;border:0;padding:0;border-radius:10px;background:none}
+#eases .chip{padding:8px 10px}
+#exbar{transition:width .15s linear}
+</style>
+</head>
+<body class="text-zinc-100">
+<main class="flex flex-col h-full">
+
+<section id="vp" class="relative h-[60%] min-h-0 overflow-hidden">
+  <canvas id="c" class="absolute inset-0 w-full h-full"></canvas>
+  <div class="absolute inset-x-0 top-0 flex items-center justify-between gap-2 px-3 pointer-events-none" style="padding-top:max(env(safe-area-inset-top),12px)">
+    <div id="presets" class="glass rounded-full p-1 flex pointer-events-auto">
+      <button class="chip on" data-p="clean">Clean Studio</button>
+      <button class="chip" data-p="neon">Cyber Neon</button>
+      <button class="chip" data-p="gold">Golden Hour</button>
+    </div>
+    <label class="glass btn absolute right-3 !w-auto px-4 gap-2 grid-flow-col text-[13px] font-semibold pointer-events-auto cursor-pointer" style="top:calc(max(env(safe-area-inset-top),12px) + 54px)" title="Import a .glb model">
+      <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" viewBox="0 0 24 24"><path d="M12 15V4m0 0L8 8m4-4 4 4M5 14v5h14v-5"/></svg>
+      <span>Import model</span><input id="file" type="file" multiple class="hidden">
+    </label>
+  </div>
+  <div id="modes" class="glass rounded-full p-1 flex absolute left-1/2 -translate-x-1/2 bottom-4">
+    <button class="chip on" data-m="translate">✥ Move</button>
+    <button class="chip" data-m="rotate">⟳ Rotate</button>
+    <button class="chip" data-m="scale">⤢ Scale</button>
+  </div>
+  <div class="glass absolute left-3 flex flex-col gap-1 rounded-[22px] p-1.5" style="top:calc(max(env(safe-area-inset-top),12px) + 54px)">
+    <button id="bFit" class="rb">Fit</button><button id="bSpace" class="rb">Local</button><button id="bSnap" class="rb">Snap</button><button id="bSpin" class="rb">Spin</button><button id="bStage" class="rb">Stage</button>
+  </div>
+  <div id="stage" class="glass absolute flex-col gap-0.5 rounded-[22px] p-1.5 w-[170px]" style="display:none;left:74px;top:calc(max(env(safe-area-inset-top),12px) + 54px)">
+    <button class="sw on" data-s="all"><span>Everything</span><i></i></button><button class="sw on" data-s="floor"><span>Stage floor</span><i></i></button><button class="sw on" data-s="rings"><span>Rings</span><i></i></button><button class="sw on" data-s="glow"><span>Glow</span><i></i></button><button class="sw on" data-s="sparkles"><span>Sparkles</span><i></i></button><button class="sw on" data-s="shadows"><span>Shadows</span><i></i></button>
+  </div>
+  <div class="glass absolute right-3 flex gap-0.5 rounded-full p-1" style="top:calc(max(env(safe-area-inset-top),12px) + 108px)">
+    <button id="undo" class="btn !w-10 !h-10 text-[22px]" title="Undo">↶</button><button id="redo" class="btn !w-10 !h-10 text-[22px]" title="Redo">↷</button>
+  </div>
+  <button id="bLight" class="glass chip absolute right-3 !px-4 !py-3" style="top:calc(max(env(safe-area-inset-top),12px) + 162px)">&#10022; Lighting</button>
+  <div id="lp" class="absolute inset-x-3 rounded-[26px] p-4 overflow-y-auto" style="display:none;bottom:72px;max-height:56%;background:rgba(9,9,11,.74);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid rgba(255,255,255,.1)">
+    <div class="flex items-center justify-between pb-3"><b class="text-[15px]">Lighting</b><div class="flex gap-2"><button id="lreset" class="chip glass !py-1.5">Reset</button><button id="lclose" class="chip on !py-1.5">Done</button></div></div>
+    <div id="lcols" class="flex gap-3 pb-3"></div>
+    <div id="lrows" class="grid gap-x-6 gap-y-3" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))"></div>
+  </div>
+  <button id="bExport" class="chip on absolute right-3 !px-4 !py-3" style="top:calc(max(env(safe-area-inset-top),12px) + 216px)">&#10515; Export</button>
+  <div id="ex" class="absolute inset-x-3 rounded-[26px] p-4 overflow-y-auto" style="display:none;bottom:72px;max-height:60%;background:rgba(9,9,11,.74);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid rgba(255,255,255,.1)">
+    <div class="flex items-center justify-between pb-3"><b class="text-[15px]">Export video</b><button id="exclose" class="chip glass !py-1.5">Close</button></div>
+    <div class="text-[12px] font-semibold text-zinc-400 pb-1.5">Shape</div>
+    <div class="flex gap-2 pb-3" data-g="ar"><button class="chip glass on" data-v="9:16">9:16</button><button class="chip glass" data-v="1:1">1:1</button><button class="chip glass" data-v="16:9">16:9</button></div>
+    <div class="flex gap-6 pb-3"><div><div class="text-[12px] font-semibold text-zinc-400 pb-1.5">Quality</div><div class="flex gap-2" data-g="q"><button class="chip glass on" data-v="720">720p</button><button class="chip glass" data-v="1080">1080p</button></div></div>
+    <div><div class="text-[12px] font-semibold text-zinc-400 pb-1.5">Frame rate</div><div class="flex gap-2" data-g="fps"><button class="chip glass on" data-v="30">30</button><button class="chip glass" data-v="60">60</button></div></div></div>
+    <div id="exinfo" class="text-[12px] text-zinc-500 pb-3"></div>
+    <div class="h-1.5 rounded-full bg-white/10 overflow-hidden mb-3"><div id="exbar" class="h-full bg-amber-300" style="width:0"></div></div>
+    <button id="exgo" class="w-full rounded-2xl bg-white text-black font-bold py-3.5 text-[15px] active:scale-[.98] transition">Render MP4</button>
+  </div>
+  <div id="bz" class="absolute inset-x-3 rounded-[26px] p-4" style="display:none;bottom:72px;max-height:60%;background:rgba(9,9,11,.74);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid rgba(255,255,255,.1)">
+    <div class="flex items-center justify-between pb-2"><b class="text-[15px]">Custom curve</b><button id="bzclose" class="chip on !py-1.5">Done</button></div>
+    <div class="flex gap-4 items-center">
+      <svg id="bzsvg" viewBox="0 0 240 260" class="w-[150px] shrink-0 select-none" style="touch-action:none">
+        <rect x="30" y="70" width="180" height="120" rx="6" fill="rgba(255,255,255,.04)"/>
+        <line x1="30" y1="190" x2="210" y2="70" stroke="rgba(255,255,255,.12)" stroke-dasharray="4 5"/>
+        <line x1="30" y1="190" x2="210" y2="190" stroke="rgba(255,255,255,.2)"/><line x1="30" y1="70" x2="210" y2="70" stroke="rgba(255,255,255,.2)"/>
+        <line id="bzl1" stroke="#fbbf24" stroke-opacity=".6" stroke-width="2"/><line id="bzl2" stroke="#fbbf24" stroke-opacity=".6" stroke-width="2"/>
+        <path id="bzp" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
+        <g data-h="0" id="bzg0"><circle r="32" fill="transparent"/><circle r="11" fill="#fbbf24"/></g>
+        <g data-h="1" id="bzg1"><circle r="32" fill="transparent"/><circle r="11" fill="#fbbf24"/></g>
+      </svg>
+      <div class="flex-1 min-w-0"><div id="bzval" class="text-[12px] tabular-nums text-zinc-300 pb-3 leading-5"></div><div id="bzpre" class="flex flex-wrap gap-1.5"></div></div>
+    </div>
+  </div>
+  <div id="toast" class="glass rounded-full px-4 py-2 text-[12.5px] font-semibold absolute left-1/2 -translate-x-1/2 opacity-0 pointer-events-none transition-opacity duration-300 whitespace-nowrap" style="bottom:78px"></div>
+</section>
+
+<section class="h-[40%] min-h-0 overflow-y-auto flex flex-col px-4 pt-3 gap-3 border-t border-white/5 rounded-t-[28px] -mt-5 relative z-10 bg-[#09090b]" style="padding-bottom:max(env(safe-area-inset-bottom),12px)">
+  <div class="flex items-center gap-3">
+    <button id="play" class="btn bg-white text-black !w-12 !h-12"></button>
+    <div class="leading-tight">
+      <div id="time" class="text-[22px] font-bold tabular-nums tracking-tight">0:00.00</div>
+      <button id="adv" class="chip glass !py-1 !px-2.5 !text-[11px] mt-0.5">Advanced mode</button>
+    </div>
+    <div class="ml-auto flex gap-2 items-center">
+      <button id="addc" class="btn glass text-cyan-300" title="Add camera keyframe"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M3 8a2 2 0 0 1 2-2h2l1.5-2h7L17 6h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
+      <button id="add" class="btn glass text-amber-300" title="Add keyframe"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3l9 9-9 9-9-9z"/></svg></button>
+      <button id="del" class="btn glass text-zinc-300" title="Delete keyframe"><svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 12h10l1-12M9 7V4h6v3"/></svg></button>
+    </div>
+  </div>
+
+  <div class="flex gap-2 min-h-0">
+    <div class="w-[62px] shrink-0 text-[11px] font-semibold text-zinc-500 pt-[26px] flex flex-col gap-[6px]">
+      <button class="lb" data-tk="p">Position</button><button class="lb" data-tk="q">Rotation</button><button class="lb" data-tk="s">Scale</button><button class="lb" data-tk="c">Camera</button>
+    </div>
+    <div id="lanes" class="relative flex-1 min-w-0" style="touch-action:none">
+      <div id="ruler" class="relative h-5 mb-[6px] text-[10px] text-zinc-500"></div>
+      <div class="flex flex-col gap-[6px]"><div class="row"></div><div class="row"></div><div class="row"></div><div class="row"></div></div>
+      <div id="ph" style="left:0"></div>
+    </div>
+  </div>
+
+  <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar" id="eases">
+    
+    <button class="chip glass" data-e="0">Smooth</button>
+    <button class="chip glass" data-e="1">Out</button>
+    <button class="chip glass" data-e="2">In</button>
+    <button class="chip glass" data-e="3">Linear</button>
+    <button class="chip glass" data-e="c">Custom</button>
+    <button id="spd" class="chip glass ml-auto">1×</button>
+  </div>
+</section>
+</main>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.165.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.165.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {TransformControls} from 'three/addons/controls/TransformControls.js';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
+import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
+import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
+import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
+
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const vp=$('#vp'), canvas=$('#c');
+
+/* ---------- renderer / scene ---------- */
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.05;
+renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+
+const scene=new THREE.Scene(); scene.background=new THREE.Color('#0c0c10'); scene.fog=new THREE.Fog('#0c0c10',7,15);
+const pmrem=new THREE.PMREMGenerator(renderer);
+scene.environment=pmrem.fromScene(new RoomEnvironment(),0.04).texture;
+
+const camera=new THREE.PerspectiveCamera(38,1,.1,60); camera.position.set(0,.35,5.2);
+const orbit=new OrbitControls(camera,canvas);
+Object.assign(orbit,{enableDamping:true,dampingFactor:.08,enablePan:true,screenSpacePanning:true,minDistance:.8,maxDistance:24,maxPolarAngle:Math.PI,rotateSpeed:1.1,panSpeed:.9,zoomSpeed:1.2});
+
+const key=new THREE.DirectionalLight('#fff',2.2); key.position.set(3,5,4); key.castShadow=true;
+key.shadow.mapSize.set(2048,2048); Object.assign(key.shadow.camera,{left:-3,right:3,top:3,bottom:-3,near:.5,far:14}); key.shadow.bias=-.0004; key.shadow.normalBias=.02;
+const r1=new THREE.PointLight('#9fc4ff',25,0,2); r1.position.set(-3,1.5,-2.5);
+const r2=new THREE.PointLight('#fff',18,0,2); r2.position.set(3,.5,-3);
+scene.add(key,r1,r2);
+
+const floor=new THREE.Mesh(new THREE.CircleGeometry(7,64),new THREE.MeshStandardMaterial({color:'#15151a',roughness:.38,metalness:.25}));
+floor.rotation.x=-Math.PI/2; floor.position.y=-1.15; floor.receiveShadow=true; scene.add(floor);
+const rings=[1.5,2.5,3.7,5].map((r,i)=>{const m=new THREE.MeshBasicMaterial({color:'#9fc4ff',transparent:true,opacity:[.5,.3,.18,.1][i],side:2,depthWrite:false});
+ const o=new THREE.Mesh(new THREE.RingGeometry(r,r+.012,128),m);o.rotation.x=-Math.PI/2;o.position.y=-1.14;scene.add(o);return m});
+const hc=document.createElement('canvas');hc.width=hc.height=128;{const g=hc.getContext('2d'),r=g.createRadialGradient(64,64,0,64,64,64);r.addColorStop(0,'rgba(255,255,255,1)');r.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=r;g.fillRect(0,0,128,128)}
+const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(hc),transparent:true,opacity:.22,blending:THREE.AdditiveBlending,depthWrite:false,fog:false}));halo.scale.setScalar(9);halo.position.set(0,.3,-3);scene.add(halo);
+const dust=new THREE.Points(new THREE.BufferGeometry().setAttribute('position',new THREE.BufferAttribute(new Float32Array(480).map((_,i)=>i%3==1?Math.random()*4.5-1:(Math.random()-.5)*8),3)),new THREE.PointsMaterial({size:.035,transparent:true,opacity:.55,blending:THREE.AdditiveBlending,depthWrite:false}));scene.add(dust);
+
+const composer=new EffectComposer(renderer,new THREE.WebGLRenderTarget(1,1,{type:THREE.HalfFloatType,samples:4}));
+composer.addPass(new RenderPass(scene,camera));
+const bloom=new UnrealBloomPass(new THREE.Vector2(1,1),.15,.6,.9); composer.addPass(bloom);
+composer.addPass(new OutputPass());
+
+let exporting=false;
+function resize(){if(exporting)return;const w=vp.clientWidth,h=vp.clientHeight;renderer.setSize(w,h,false);composer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix()}
+new ResizeObserver(resize).observe(vp); resize();
+
+/* ---------- presets ---------- */
+const P={
+ clean:{bg:'#0c0c10',key:['#ffffff',2.2],r1:['#9fc4ff',25],r2:['#ffffff',18],env:1,bloom:[.15,.9]},
+ neon:{bg:'#06020f',key:['#8a5cff',1.1],r1:['#ff2bd6',90],r2:['#00e5ff',90],env:.2,bloom:[.75,.5]},
+ gold:{bg:'#140a04',key:['#ffb35c',3.8],r1:['#ff7a2b',40],r2:['#ffe2b0',14],env:.5,bloom:[.32,.75]}
+};
+const T={bg:new THREE.Color(),key:new THREE.Color(),r1:new THREE.Color(),r2:new THREE.Color(),ki:0,i1:0,i2:0,env:1,bs:0,bt:0};
+function setPreset(n,snap){
+ const p=P[n]; T.bg.set(p.bg);T.key.set(p.key[0]);T.r1.set(p.r1[0]);T.r2.set(p.r2[0]);
+ T.ki=p.key[1];T.i1=p.r1[1];T.i2=p.r2[1];T.env=p.env;T.bs=p.bloom[0];T.bt=p.bloom[1];
+ $$('#presets .chip').forEach(c=>c.classList.toggle('on',c.dataset.p===n));T.n=n;syncLight();
+ if(snap){scene.background.copy(T.bg);key.color.copy(T.key);r1.color.copy(T.r1);r2.color.copy(T.r2);key.intensity=T.ki;r1.intensity=T.i1;r2.intensity=T.i2;scene.environmentIntensity=T.env;bloom.strength=T.bs;bloom.threshold=T.bt}
+}
+$('#presets').onclick=e=>{const b=e.target.closest('[data-p]');b&&setPreset(b.dataset.p)};
+const lp=(a,b)=>a+(b-a)*.07;
+function easeLook(){
+ scene.background.lerp(T.bg,.07); scene.fog.color.copy(scene.background);{const d=camera.position.distanceTo(orbit.target);scene.fog.near=d*1.4;scene.fog.far=d*HZ}
+ rings.forEach(m=>m.color.copy(r1.color));halo.material.color.copy(key.color);dust.material.color.copy(r2.color);dust.rotation.y+=.0012;
+ key.color.lerp(T.key,.07);r1.color.lerp(T.r1,.07);r2.color.lerp(T.r2,.07);
+ key.intensity=lp(key.intensity,T.ki);r1.intensity=lp(r1.intensity,T.i1);r2.intensity=lp(r2.intensity,T.i2);
+ scene.environmentIntensity=lp(scene.environmentIntensity,T.env);bloom.strength=lp(bloom.strength,T.bs);bloom.threshold=lp(bloom.threshold,T.bt);
+}
+
+/* ---------- demo phone ---------- */
+function rr(w,h,r){const s=new THREE.Shape(),x=-w/2,y=-h/2;s.moveTo(x+r,y);s.lineTo(x+w-r,y);s.quadraticCurveTo(x+w,y,x+w,y+r);s.lineTo(x+w,y+h-r);s.quadraticCurveTo(x+w,y+h,x+w-r,y+h);s.lineTo(x+r,y+h);s.quadraticCurveTo(x,y+h,x,y+h-r);s.lineTo(x,y+r);s.quadraticCurveTo(x,y,x+r,y);return s}
+function screenTex(){
+ const c=document.createElement('canvas');c.width=512;c.height=1024;const g=c.getContext('2d');
+ let l=g.createLinearGradient(0,0,512,1024);l.addColorStop(0,'#1b0a4a');l.addColorStop(.55,'#6d28d9');l.addColorStop(1,'#f97316');g.fillStyle=l;g.fillRect(0,0,512,1024);
+ let o=g.createRadialGradient(330,400,0,330,400,260);o.addColorStop(0,'rgba(255,255,255,.95)');o.addColorStop(.25,'rgba(255,170,230,.6)');o.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=o;g.fillRect(0,0,512,1024);
+ g.fillStyle='#fff';g.textAlign='center';g.font='600 120px Manrope,system-ui';g.fillText('9:41',256,210);g.font='500 30px Manrope,system-ui';g.fillText('Saturday, December 19',256,262);
+ g.fillStyle='rgba(255,255,255,.16)';[[48,720,416,110],[48,850,200,110],[264,850,200,110]].forEach(([x,y,w,h])=>{g.beginPath();g.roundRect(x,y,w,h,32);g.fill()});
+ g.fillStyle='#000';g.beginPath();g.roundRect(196,36,120,34,17);g.fill();
+ const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t;
+}
+function makePhone(){
+ const g=new THREE.Group(),W=.8,H=1.62,D=.07;
+ const body=new THREE.Mesh(new THREE.ExtrudeGeometry(rr(W,H,.13),{depth:D,bevelEnabled:true,bevelSize:.025,bevelThickness:.025,bevelSegments:8,curveSegments:32}),
+  new THREE.MeshPhysicalMaterial({color:'#9aa0ad',metalness:1,roughness:.2,clearcoat:.6,clearcoatRoughness:.2}));
+ body.geometry.translate(0,0,-D/2);
+ const sg=new THREE.ShapeGeometry(rr(W-.07,H-.07,.1),32),p=sg.attributes.position,uv=sg.attributes.uv;
+ for(let i=0;i<p.count;i++)uv.setXY(i,(p.getX(i)+(W-.07)/2)/(W-.07),(p.getY(i)+(H-.07)/2)/(H-.07));
+ const scr=new THREE.Mesh(sg,new THREE.MeshStandardMaterial({color:'#000',roughness:.08,metalness:.3,emissive:'#fff',emissiveMap:screenTex(),emissiveIntensity:.95}));
+ scr.position.z=D/2+.026;
+ const bump=new THREE.Mesh(new THREE.ExtrudeGeometry(rr(.38,.38,.1),{depth:.02,bevelEnabled:true,bevelSize:.012,bevelThickness:.012,bevelSegments:5,curveSegments:24}),body.material);
+ bump.position.set(-.18,.58,-D/2-.05);bump.rotation.y=Math.PI;bump.position.x=.18;
+ const glass=new THREE.MeshPhysicalMaterial({color:'#05060a',metalness:.2,roughness:.05,clearcoat:1}),ring=new THREE.MeshStandardMaterial({color:'#c9ced8',metalness:1,roughness:.15});
+ [[.1,.69],[.1,.47],[.27,.58]].forEach(([x,y])=>{
+  const l=new THREE.Mesh(new THREE.CylinderGeometry(.065,.065,.035,32),glass);l.rotation.x=Math.PI/2;l.position.set(x,y,-D/2-.09);
+  const r=new THREE.Mesh(new THREE.TorusGeometry(.07,.012,16,40),ring);r.position.copy(l.position);g.add(l,r)});
+ const led=new THREE.Mesh(new THREE.SphereGeometry(.018,16,16),new THREE.MeshStandardMaterial({color:'#000',emissive:'#ffe9b0',emissiveIntensity:3}));led.position.set(.28,.72,-D/2-.085);
+ g.add(body,scr,bump,led);g.traverse(o=>{if(o.isMesh)o.castShadow=true});return g;
+}
+
+/* ---------- model holder + gizmo ---------- */
+const holder=new THREE.Group(); holder.rotation.y=-.6; scene.add(holder);
+let model=makePhone(); holder.add(model);
+const tc=new TransformControls(camera,canvas); tc.size=1.25; tc.setSpace('local'); tc.attach(holder); scene.add(tc);
+tc.addEventListener('dragging-changed',e=>{orbit.enabled=!e.value; if(e.value)setPlay(false);else commit()});
+tc.addEventListener('objectChange',autoKey);
+$('#modes').onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;tc.setMode(b.dataset.m);$$('#modes .chip').forEach(c=>c.classList.toggle('on',c===b))};
+const bind=(id,f)=>{const b=$(id);b.onclick=()=>f(b)};
+bind('#bFit',()=>{camera.position.set(0,.35,5.2);orbit.target.set(0,0,0)});
+bind('#bSpace',b=>{const l=tc.space==='local';tc.setSpace(l?'world':'local');b.textContent=l?'World':'Local'});
+bind('#bSnap',b=>{const o=b.classList.toggle('on');tc.setTranslationSnap(o?.1:null);tc.setRotationSnap(o?Math.PI/12:null);tc.setScaleSnap(o?.1:null)});
+bind('#bSpin',b=>{orbit.autoRotate=b.classList.toggle('on');orbit.autoRotateSpeed=1.5});
+canvas.addEventListener('pointerdown',()=>{if(playing&&tr.c.length)setPlay(false)});
+const S={floor:1,rings:1,glow:1,sparkles:1,shadows:1};
+function stageApply(){
+ floor.visible=!!S.floor;rings.forEach(m=>m.visible=!!S.rings);halo.visible=!!S.glow;dust.visible=!!S.sparkles;key.castShadow=!!S.shadows;
+ $$('#stage .sw').forEach(b=>b.classList.toggle('on',b.dataset.s==='all'?Object.values(S).every(Boolean):!!S[b.dataset.s]));
+}
+$('#stage').onclick=e=>{const b=e.target.closest('.sw');if(!b)return;const s=b.dataset.s;if(s==='all'){const v=Object.values(S).every(Boolean)?0:1;for(const k in S)S[k]=v}else S[s]=S[s]?0:1;stageApply()};
+bind('#bStage',b=>{$('#stage').style.display=b.classList.toggle('on')?'flex':'none'});
+
+const blobs=new Map(),mgr=new THREE.LoadingManager();
+mgr.setURLModifier(u=>{
+ if(/^(data|blob):/.test(u))return u;
+ let k;try{k=decodeURIComponent(u).split(/[?#]/)[0].replace(/^\.\//,'').toLowerCase()}catch{return u}
+ const h=[...blobs.keys()].find(x=>x===k||x.endsWith('/'+k)||x.split('/').pop()===k.split('/').pop());
+ return h?blobs.get(h):u;
+});
+const loader=new GLTFLoader(mgr);
+const toast=m=>{const t=$('#toast');t.textContent=m;t.style.opacity=1;clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.opacity=0,3000)};
+async function readFiles(list){
+ const out=[];
+ for(const f of list){
+  if(/\.zip$/i.test(f.name)){const z=await JSZip.loadAsync(f);for(const [n,en] of Object.entries(z.files))if(!en.dir&&!n.startsWith('__MACOSX'))out.push([n,await en.async('blob')])}
+  else out.push([f.name,f]);
+ }
+ return out;
+}
+async function importFiles(list){
+ try{
+  toast('Reading files…');
+  const files=await readFiles(list);
+  blobs.clear();files.forEach(([n,b])=>blobs.set(n.toLowerCase(),URL.createObjectURL(b)));
+  const main=files.find(([n])=>/\.glb$/i.test(n))||files.find(([n])=>/\.gltf$/i.test(n));
+  if(!main)return toast('No .glb or .gltf found in that selection');
+  const buf=await main[1].arrayBuffer(),bin=/\.glb$/i.test(main[0]);
+  const gltf=await new Promise((ok,no)=>loader.parse(bin?buf:new TextDecoder().decode(buf),'',ok,no));
+  holder.remove(model);const m=gltf.scene,box=new THREE.Box3().setFromObject(m),s=new THREE.Vector3(),c=new THREE.Vector3();
+  box.getSize(s);box.getCenter(c);const k=2.2/Math.max(s.x,s.y,s.z,1e-6);
+  const w=new THREE.Group();m.position.sub(c);w.add(m);w.scale.setScalar(k);let n=0;
+  w.traverse(o=>{if(o.isMesh){n++;o.castShadow=o.receiveShadow=true}});
+  model=new THREE.Group();model.add(w);holder.add(model);
+  toast(`Loaded ${main[0].split('/').pop()} · ${n} meshes`);
+ }catch(err){console.error(err);toast('Could not read that model')}
+}
+$('#file').onchange=e=>{const l=[...e.target.files];e.target.value='';l.length&&importFiles(l)};
+
+vp.ondragover=e=>e.preventDefault();
+vp.ondrop=e=>{e.preventDefault();const i=$('#file');i.files=e.dataTransfer.files;i.onchange({target:i})};
+
+/* ---------- timeline ---------- */
+const D=5, EASES=[[.65,0,.35,1],[.16,1,.3,1],[.7,0,.84,0],[0,0,1,1]];
+function bez([x1,y1,x2,y2]){return u=>{if(u<=0)return 0;if(u>=1)return 1;let t=u;
+ for(let i=0;i<8;i++){const x=3*(1-t)**2*t*x1+3*(1-t)*t*t*x2+t**3-u,d=3*(1-t)**2*x1+6*(1-t)*t*(x2-x1)+3*t*t*(1-x2);if(Math.abs(d)<1e-6)break;t-=x/d}
+ t=Math.min(1,Math.max(0,t));return 3*(1-t)**2*t*y1+3*(1-t)*t*t*y2+t**3}}
+const fns=EASES.map(bez);
+const ez=e=>Array.isArray(e)?(e.f||(e.f=bez(e))):fns[e];
+const TR=['p','q','s','c'],tr={p:[],q:[],s:[],c:[]},NAME={p:'Position',q:'Rotation',s:'Scale',c:'Camera'};
+let sel=null,t=0,playing=true,adv=false,gid=1;
+const src=tk=>tk=='c'?camera.position:tk=='p'?holder.position:tk=='q'?holder.quaternion:holder.scale;
+function put(k){k.v.copy(src(k.tk));if(k.w)k.w.copy(orbit.target)}
+function setKey(tk,g){
+ let k=tr[tk].find(k=>Math.abs(k.t-t)<.05);
+ if(!k){k={t,e:0,tk,g,v:src(tk).clone(),w:tk=='c'?orbit.target.clone():null};tr[tk].push(k);tr[tk].sort((a,b)=>a.t-b.t)}
+ put(k);return k;
+}
+(function(){const h=(tt,y,py,s)=>{holder.rotation.set(0,y,0);holder.position.set(0,py,0);holder.scale.setScalar(s);t=tt;const g=gid++;return['p','q','s'].map(x=>setKey(x,g))};
+ h(0,-.6,0,1);const m=h(2.5,.7,.18,1.12);h(5,-.6,0,1);t=0;sel=m[0]})();
+function seg(A){let i=A.findIndex(k=>k.t>t);if(i<0)i=A.length;const a=A[Math.max(0,i-1)],b=A[Math.min(A.length-1,i)];let u=b.t>a.t?(t-a.t)/(b.t-a.t):0;u=Math.min(1,Math.max(0,u));if(t<a.t||t>=b.t&&b===a)u=0;return[a,b,ez(a.e)(u)]}
+function applyT(){
+ if(tr.p.length){const[a,b,e]=seg(tr.p);holder.position.lerpVectors(a.v,b.v,e)}
+ if(tr.q.length){const[a,b,e]=seg(tr.q);holder.quaternion.copy(a.v).slerp(b.v,e)}
+ if(tr.s.length){const[a,b,e]=seg(tr.s);holder.scale.lerpVectors(a.v,b.v,e)}
+ if(tr.c.length){const[a,b,e]=seg(tr.c);camera.position.lerpVectors(a.v,b.v,e);orbit.target.lerpVectors(a.w,b.w,e)}
+}
+function autoKey(){
+ const tk=tc.mode=='translate'?'p':tc.mode=='rotate'?'q':'s';
+ (adv?[tk]:['p','q','s']).forEach(x=>{const k=tr[x].find(k=>Math.abs(k.t-t)<.06);if(k)put(k)});
+}
+const grp=k=>(k.g&&!adv&&k.tk!='c')?['p','q','s'].flatMap(x=>tr[x]).filter(x=>x.g===k.g):[k];
+
+let hist=[],hi=0;
+const cl=k=>({...k,v:k.v.clone(),w:k.w&&k.w.clone()});
+const snap=()=>({tr:Object.fromEntries(TR.map(x=>[x,tr[x].map(cl)])),si:sel?tr[sel.tk].indexOf(sel):-1,st:sel&&sel.tk,hp:holder.position.clone(),hq:holder.quaternion.clone(),hs:holder.scale.clone()});
+function commit(){hist=hist.slice(0,hi+1);hist.push(snap());if(hist.length>80)hist.shift();hi=hist.length-1;renderKeys()}
+function go(d){const n=hi+d;if(n<0||n>=hist.length)return;hi=n;const h=hist[n];TR.forEach(x=>tr[x]=h.tr[x].map(cl));sel=h.si<0?null:tr[h.st][h.si];holder.position.copy(h.hp);holder.quaternion.copy(h.hq);holder.scale.copy(h.hs);setPlay(false);renderKeys()}
+$('#undo').onclick=()=>go(-1);$('#redo').onclick=()=>go(1);
+
+const rows=$$('.row'),lanes=$('#lanes'),ph=$('#ph');
+for(let i=0;i<=D;i++){const d=document.createElement('div');d.className='absolute top-0';d.style.left=i/D*100+'%';d.innerHTML=`<span class="absolute -translate-x-1/2">${i}s</span>`;$('#ruler').appendChild(d)}
+function renderKeys(){
+ const g=sel?grp(sel):[];
+ rows.forEach((r,ri)=>{const tk=TR[ri];r.innerHTML='';tr[tk].forEach(k=>{const d=document.createElement('div');d._k=k;d.className='kf'+(tk=='c'?' cam':'')+(g.includes(k)?' sel':'');d.style.left=k.t/D*100+'%';d.innerHTML='<i></i>';r.appendChild(d)})});
+ $$('#eases [data-e]').forEach(b=>{b.classList.toggle('on',!!sel&&(b.dataset.e=='c'?Array.isArray(sel.e):+b.dataset.e===sel.e));b.style.opacity=sel?1:.4});
+ $('#undo').style.opacity=hi>0?1:.3;$('#redo').style.opacity=hi<hist.length-1?1:.3;
+ if(isOpen('bz'))bzDraw();
+}
+const tx=e=>Math.max(0,Math.min(D,(e.clientX-lanes.getBoundingClientRect().left)/lanes.offsetWidth*D));
+let drag=null;
+lanes.onpointerdown=e=>{
+ lanes.setPointerCapture(e.pointerId);setPlay(false);
+ const kf=e.target.closest('.kf');
+ if(kf){sel=kf._k;drag={k:sel};t=sel.t;renderKeys()}else{drag={};t=tx(e)}
+ applyT();
+};
+lanes.onpointermove=e=>{
+ if(!drag)return;
+ if(drag.k){drag.moved=1;const nt=Math.round(tx(e)*20)/20;grp(drag.k).forEach(k=>k.t=nt);t=nt;TR.forEach(x=>tr[x].sort((a,b)=>a.t-b.t));renderKeys()}else t=tx(e);
+ applyT();
+};
+lanes.onpointerup=lanes.onpointercancel=()=>{if(drag&&drag.moved)commit();drag=null};
+const vib=()=>navigator.vibrate&&navigator.vibrate(8);
+$('#add').onclick=()=>{
+ if(adv){const tk=tc.mode=='translate'?'p':tc.mode=='rotate'?'q':'s';sel=setKey(tk,gid++);toast(NAME[tk]+' keyframe saved')}
+ else{const g=gid++;sel=['p','q','s'].map(x=>setKey(x,g))[0]}
+ commit();vib();
+};
+$('#addc').onclick=()=>{sel=setKey('c',gid++);commit();vib();toast('Camera keyframe saved')};
+$$('.lb').forEach(b=>b.onclick=()=>{const tk=b.dataset.tk;if(tk!='c'&&!adv)return;sel=setKey(tk,gid++);commit();vib();toast(NAME[tk]+' keyframe saved')});
+$('#adv').onclick=()=>{adv=!adv;$('#adv').classList.toggle('on',adv);document.body.classList.toggle('adv',adv);renderKeys();toast(adv?'Advanced: tap a lane name to key one property':'Simple: keys move everything together')};
+$('#del').onclick=()=>{if(!sel)return;const dead=grp(sel);TR.forEach(x=>tr[x]=tr[x].filter(k=>!dead.includes(k)));sel=null;commit();applyT()};
+$('#eases').onclick=e=>{const b=e.target.closest('[data-e]');if(!b||!sel)return;
+ if(b.dataset.e=='c'){const c=Array.isArray(sel.e)?sel.e:EASES[sel.e];grp(sel).forEach(k=>k.e=[...c]);showPanel('bz');commit()}
+ else{grp(sel).forEach(k=>k.e=+b.dataset.e);commit()}};
+let spd=1;$('#spd').onclick=()=>{spd=spd===1?2:spd===2?.5:1;$('#spd').textContent=spd+'\u00d7'};
+const ICON={p:'<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg>',s:'<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/></svg>'};
+function setPlay(v){playing=v;$('#play').innerHTML=v?ICON.s:ICON.p}
+$('#play').onclick=()=>{if(!playing&&t>=D-.01)t=0;setPlay(!playing)};
+
+/* ---------- lighting panel ---------- */
+let az=37,el=40,HZ=3;
+const placeKey=()=>{const a=az*Math.PI/180,e=el*Math.PI/180;key.position.set(Math.sin(a)*Math.cos(e)*7,Math.sin(e)*7,Math.cos(a)*Math.cos(e)*7)};placeKey();
+const LC=[
+ ['Exposure',.3,2.5,.01,()=>renderer.toneMappingExposure,v=>renderer.toneMappingExposure=v],
+ ['Reflections',0,2,.01,()=>T.env,v=>T.env=v],
+ ['Key light',0,8,.05,()=>T.ki,v=>T.ki=v],
+ ['Key angle',0,360,1,()=>az,v=>{az=v;placeKey()}],
+ ['Key height',5,85,1,()=>el,v=>{el=v;placeKey()}],
+ ['Rim A',0,150,1,()=>T.i1,v=>T.i1=v],
+ ['Rim B',0,150,1,()=>T.i2,v=>T.i2=v],
+ ['Bloom',0,2,.01,()=>T.bs,v=>T.bs=v],
+ ['Bloom cutoff',0,1,.01,()=>T.bt,v=>T.bt=v],
+ ['Bloom spread',0,1,.01,()=>bloom.radius,v=>bloom.radius=v],
+ ['Floor gloss',0,1,.01,()=>1-floor.material.roughness,v=>floor.material.roughness=1-v],
+ ['Haze',1.6,10,.1,()=>HZ,v=>HZ=v]
+];
+const LK=[['Key','key'],['Rim A','r1'],['Rim B','r2'],['Backdrop','bg']];
+LC.forEach((x,i)=>{const[n,a,b,st]=x,d=document.createElement('label');d.className='block text-[12px] font-semibold text-zinc-400';
+ d.innerHTML=`<div class="flex justify-between"><span>${n}</span><span class="tabular-nums text-zinc-500"></span></div><input type="range" min="${a}" max="${b}" step="${st}">`;
+ const r=d.querySelector('input'),o=d.querySelector('.tabular-nums');r.oninput=()=>{x[5](+r.value);o.textContent=(+r.value).toFixed(st<1?2:0)};$('#lrows').appendChild(d);x.r=r;x.o=o});
+LK.forEach((x,i)=>{const d=document.createElement('label');d.className='text-[12px] font-semibold text-zinc-400 flex-1';d.innerHTML=`<div class="pb-1">${x[0]}</div><input type="color">`;
+ const c=d.querySelector('input');c.oninput=()=>T[x[1]].set(c.value);$('#lcols').appendChild(d);x.c=c});
+function syncLight(){LC.forEach(x=>{const v=x[4]();x.r.value=v;x.o.textContent=(+v).toFixed(x[3]<1?2:0)});LK.forEach(x=>x.c.value='#'+T[x[1]].getHexString())}
+function showPanel(id){['lp','bz','ex'].forEach(p=>$('#'+p).style.display=p==id?'block':'none');$('#bLight').classList.toggle('on',id=='lp');if(id=='bz')bzDraw()}
+const isOpen=id=>$('#'+id).style.display=='block';
+$('#bLight').onclick=()=>showPanel(isOpen('lp')?null:'lp');$('#lclose').onclick=()=>showPanel(null);
+$('#bExport').onclick=()=>showPanel(isOpen('ex')?null:'ex');$('#exclose').onclick=()=>{if(!exporting)showPanel(null)};$('#bzclose').onclick=()=>showPanel(null);
+$('#lreset').onclick=()=>{az=37;el=40;placeKey();renderer.toneMappingExposure=1.05;HZ=3;bloom.radius=.6;floor.material.roughness=.38;setPreset(T.n)};
+
+/* ---------- custom bezier editor ---------- */
+const BZX=[['Smooth',0],['Out',1],['In',2],['Linear',3],['Overshoot',[.34,1.56,.64,1]],['Anticipate',[.68,-.55,.27,1.55]]];
+const bzCur=()=>sel?(Array.isArray(sel.e)?sel.e:EASES[sel.e]):[.65,0,.35,1];
+const bx=x=>30+x*180,by=y=>190-y*120,SA=(el,o)=>{for(const k in o)el.setAttribute(k,o[k])};
+function bzDraw(){
+ const[x1,y1,x2,y2]=bzCur();
+ SA($('#bzp'),{d:`M${bx(0)} ${by(0)}C${bx(x1)} ${by(y1)} ${bx(x2)} ${by(y2)} ${bx(1)} ${by(1)}`});
+ SA($('#bzl1'),{x1:bx(0),y1:by(0),x2:bx(x1),y2:by(y1)});SA($('#bzl2'),{x1:bx(1),y1:by(1),x2:bx(x2),y2:by(y2)});
+ SA($('#bzg0'),{transform:`translate(${bx(x1)} ${by(y1)})`});SA($('#bzg1'),{transform:`translate(${bx(x2)} ${by(y2)})`});
+ $('#bzval').innerHTML=sel?`cubic-bezier<br>${[x1,y1,x2,y2].map(v=>+(+v).toFixed(2)).join(', ')}`:'Select a keyframe to edit its curve';
+}
+BZX.forEach(([n,v])=>{const b=document.createElement('button');b.className='chip glass !py-1.5 !px-2.5 !text-[11.5px]';b.textContent=n;b.onclick=()=>{if(!sel)return;grp(sel).forEach(k=>k.e=typeof v=='number'?v:[...v]);commit()};$('#bzpre').appendChild(b)});
+let bzd=null;const BZ=$('#bzsvg');
+BZ.onpointerdown=e=>{const h=e.target.closest('[data-h]');if(!h||!sel)return;bzd=+h.dataset.h;BZ.setPointerCapture(e.pointerId);setPlay(false);const c=[...bzCur()];grp(sel).forEach(k=>k.e=[...c])};
+BZ.onpointermove=e=>{if(bzd===null)return;const r=BZ.getBoundingClientRect(),X=(e.clientX-r.left)/r.width*240,Y=(e.clientY-r.top)/r.height*260;
+ const c=[...bzCur()];c[bzd*2]=+Math.min(1,Math.max(0,(X-30)/180)).toFixed(2);c[bzd*2+1]=+Math.min(1.55,Math.max(-.55,(190-Y)/120)).toFixed(2);
+ grp(sel).forEach(k=>k.e=[...c]);bzDraw();applyT()};
+BZ.onpointerup=BZ.onpointercancel=()=>{if(bzd!==null){bzd=null;commit()}};
+
+/* ---------- MP4 export (WebCodecs, frame-exact) ---------- */
+const XO={ar:'9:16',q:'720',fps:'30'};
+$$('#ex [data-g]').forEach(g=>g.onclick=e=>{const b=e.target.closest('[data-v]');if(!b||exporting)return;XO[g.dataset.g]=b.dataset.v;g.querySelectorAll('.chip').forEach(c=>c.classList.toggle('on',c===b));exInfo()});
+function exSize(){const q=+XO.q,[a,b]=XO.ar.split(':').map(Number);let w,h;if(a<b){w=q;h=Math.round(q*b/a)}else if(a>b){h=q;w=Math.round(q*a/b)}else w=h=q;return[w&~1,h&~1]}
+function exInfo(){const[w,h]=exSize();$('#exinfo').textContent=`${D}s \u00b7 ${w}\u00d7${h} \u00b7 ${XO.fps} fps \u00b7 MP4 (H.264)`}
+exInfo();
+async function saveFile(name,blob){
+ const dl=await window.claude?.use?.('downloads');
+ if(dl){await dl.save({filename:name,data:blob});return}
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+}
+let cancelX=false;
+$('#exgo').onclick=async()=>{
+ if(exporting){cancelX=true;return}
+ if(!window.VideoEncoder||!window.Mp4Muxer)return toast('MP4 export needs a newer browser (WebCodecs)');
+ const[w,h]=exSize(),fps=+XO.fps,N=Math.round(D*fps),bitrate=Math.round(w*h*fps*.13);
+ let cfg=null;
+ for(const codec of['avc1.640034','avc1.64002a','avc1.4d0034','avc1.42003e']){const c={codec,width:w,height:h,bitrate,framerate:fps,avc:{format:'avc'}};try{if((await VideoEncoder.isConfigSupported(c)).supported){cfg=c;break}}catch{}}
+ if(!cfg)return toast('This device cannot encode H.264 at that size. Try 720p');
+ exporting=true;cancelX=false;setPlay(false);
+ const pr=renderer.getPixelRatio(),t0=t,btn=$('#exgo'),was={tc:tc.visible,ob:orbit.enabled};
+ btn.textContent='Cancel';tc.visible=false;orbit.enabled=false;
+ renderer.setPixelRatio(1);composer.setPixelRatio(1);renderer.setSize(w,h,false);composer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();
+ let err=null,out=null;
+ try{
+  const muxer=new Mp4Muxer.Muxer({target:new Mp4Muxer.ArrayBufferTarget(),video:{codec:'avc',width:w,height:h},fastStart:'in-memory'});
+  const enc=new VideoEncoder({output:(c,m)=>muxer.addVideoChunk(c,m),error:e=>err=e});enc.configure(cfg);
+  const off=new THREE.Vector3(),Y=new THREE.Vector3(0,1,0);
+  for(let i=0;i<N&&!cancelX&&!err;i++){
+   t=i/fps;applyT();dust.rotation.y+=.0012*60/fps;
+   if(orbit.autoRotate&&!tr.c.length){off.copy(camera.position).sub(orbit.target).applyAxisAngle(Y,-2*Math.PI/60*orbit.autoRotateSpeed/fps);camera.position.copy(orbit.target).add(off)}
+   camera.lookAt(orbit.target);composer.render();
+   const fr=new VideoFrame(canvas,{timestamp:Math.round(i*1e6/fps),duration:Math.round(1e6/fps)});
+   enc.encode(fr,{keyFrame:i%(fps*2)==0});fr.close();
+   $('#exbar').style.width=(i+1)/N*100+'%';btn.textContent=`Cancel \u00b7 ${Math.round((i+1)/N*100)}%`;
+   while(enc.encodeQueueSize>6)await new Promise(r=>setTimeout(r,4));
+   if(i%3==0)await new Promise(r=>setTimeout(r));
+  }
+  if(!cancelX&&!err){await enc.flush();muxer.finalize();out=new Blob([muxer.target.buffer],{type:'video/mp4'})}
+  try{enc.close()}catch{}
+ }catch(e){err=e}
+ exporting=false;tc.visible=was.tc;orbit.enabled=was.ob;
+ renderer.setPixelRatio(pr);composer.setPixelRatio(pr);t=t0;resize();applyT();
+ btn.textContent='Render MP4';$('#exbar').style.width='0';
+ if(err){console.error(err);return toast('Export failed. Try 720p or 30 fps')}
+ if(!out)return toast('Export cancelled');
+ try{await saveFile('motion-studio.mp4',out);toast('Saved motion-studio.mp4')}catch(e){toast(e&&e.code=='declined'?'Save cancelled':'Could not save the file')}
+};
+
+/* ---------- loop ---------- */
+const clock=new THREE.Clock(),timeEl=$('#time');
+function tick(){
+ const dt=Math.min(clock.getDelta(),.05);
+ if(exporting){requestAnimationFrame(tick);return}
+ if(playing){t+=dt*spd;if(t>D)t%=D;applyT()}
+ easeLook();orbit.update();composer.render();
+ ph.style.left=t/D*100+'%';
+ timeEl.textContent=`0:${String(Math.floor(t)).padStart(2,'0')}.${String(Math.floor(t%1*100)).padStart(2,'0')}`;
+ requestAnimationFrame(tick);
+}
+setPreset('clean',true);toast('Import a .glb, or a .zip with textures');setPlay(true);applyT();hist=[snap()];renderKeys();tick();
+</script>
+</body>
+</html>
